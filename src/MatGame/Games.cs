@@ -14,6 +14,9 @@ public static class Games
 
     public static IEnumerable<IGameModule> All()
     {
+#if GAME_NIGHTSHIFT
+        yield return new NightShift.NightShiftModule();
+#endif
 #if GAME_BUNNYWARFARE
         yield return new BunnyWarfare.Module.BunnyWarfareModule();
 #endif

@@ -11,6 +11,8 @@
   -->
   <PropertyGroup>
     <MatGameGames Condition="'$(MatGameGames)' == ''">all</MatGameGames>
+    <GameNightShift Condition="('$(MatGameGames)' == 'all' And Exists('../../../NightShift/NightShift.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';nightshift;'))">true</GameNightShift>
+    <DefineConstants Condition="'$(GameNightShift)' == 'true'">$(DefineConstants);GAME_NIGHTSHIFT</DefineConstants>
     <GameBunnyWarfare Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';bunnywarfare;'))">true</GameBunnyWarfare>
     <GameKingBee Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';kingbee;'))">true</GameKingBee>
     <GameTurboToys Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';turbotoys;'))">true</GameTurboToys>
@@ -23,6 +25,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatGame.Sdk\MatGame.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GameNightShift)' == 'true'">
+    <ProjectReference Include="../../../NightShift/NightShift.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(GameBunnyWarfare)' == 'true'">

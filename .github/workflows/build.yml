@@ -99,6 +99,31 @@ jobs:
           ref: ${{ steps.ver.outputs.ref_vectorwings }}
           path: VectorWings
 
+      - name: Check out NightShift for private builds
+        id: nightshift
+        if: github.event.repository.private == true && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.OWNER }}/NightShift
+          ref: main
+          fetch-depth: 0
+          path: NightShift
+          token: ${{ secrets.MATGAME_GAMES_READ_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Select matching NightShift branch when available
+        if: steps.nightshift.outcome == 'success'
+        working-directory: NightShift
+        env:
+          TARGET_BRANCH: ${{ steps.ver.outputs.branch }}
+        run: |
+          ref="refs/remotes/origin/$TARGET_BRANCH"
+          if git show-ref --verify --quiet "$ref"; then git switch --detach "$ref"; fi
+
+      - name: Provide empty Docker context when NightShift is omitted
+        if: steps.nightshift.outcome == 'skipped'
+        run: mkdir -p NightShift
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
@@ -198,6 +223,7 @@ jobs:
         with:
           context: MatGame
           build-contexts: |
+            nightshift=NightShift
             bunnywarfare=BunnyWarfare
             kingbee=KingBee
             turbotoys=TurboToys
