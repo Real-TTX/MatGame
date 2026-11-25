@@ -124,6 +124,24 @@ jobs:
         if: steps.nightshift.outcome == 'skipped'
         run: mkdir -p NightShift
 
+      # DriftKing (Real-TTX/DriftKing) is built in when its repository is there: the branch of the build, else main; otherwise an empty context (MatGame.csproj leaves it out)
+      - name: Check out DriftKing when available
+        shell: bash
+        env:
+          BRANCH: ${{ steps.ver.outputs.branch }}
+        run: |
+          url="https://github.com/${OWNER}/DriftKing.git"
+          if git ls-remote --exit-code --heads "$url" "$BRANCH" >/dev/null 2>&1; then ref="$BRANCH"
+          elif git ls-remote --exit-code --heads "$url" main >/dev/null 2>&1; then ref=main
+          else ref=""; fi
+          if [ -n "$ref" ]; then
+            git clone --depth 1 --branch "$ref" "$url" DriftKing
+            echo "DriftKing: $ref ($(git -C DriftKing rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
+          else
+            mkdir -p DriftKing
+            echo "DriftKing: not available, built without it" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
@@ -227,6 +245,7 @@ jobs:
             bunnywarfare=BunnyWarfare
             kingbee=KingBee
             turbotoys=TurboToys
+            driftking=DriftKing
             vectorwings=VectorWings
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}

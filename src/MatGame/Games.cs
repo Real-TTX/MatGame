@@ -26,6 +26,9 @@ public static class Games
 #if GAME_TURBOTOYS
         yield return new TurboToys.TurboToysModule();
 #endif
+#if GAME_DRIFTKING
+        yield return new DriftKing.DriftKingModule();
+#endif
 #if GAME_VECTORWINGS
         yield return new VectorWings.Module.VectorWingsModule();
 #endif

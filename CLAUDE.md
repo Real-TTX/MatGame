@@ -8,6 +8,7 @@ The **master server of the Mat games**: one Docker app with the games as **plugi
 cartoon look), one account for all games (or guests), the device sign-in of the apps (`/link`), the discovery for the apps (`/.well-known/matgame`), the
 administration (`/Admin`, MatUi) with one group per game, and the Mat platform contract (`/api`, MatPlatform 2.4, optional MatIdentity). Each game is a
 plugin (`MatGame.Sdk.IGameModule`) in its own repository: BunnyWarfare (`../BunnyWarfare/src/BunnyWarfare.Module`), KingBee (`../KingBee/server/KingBee.Module`), TurboToys (`../TurboToys/src/TurboToys.Module`; it also builds an own image with only itself on port 2773 through `MATGAME_PORT`/`MATGAME_GAMES`),
+DriftKing (`../DriftKing/src/DriftKing.Module`; compiled in when the folder exists, like NightShift; own image with only itself on port 2771 through `MATGAME_PORT`/`MATGAME_GAMES`),
 VectorWings (`../VectorWings/src/VectorWings.Module`; own image on port 2776, its Babylon.js client is bundled by `npm run build` before the .NET build).
 The concept is docs/KONZEPT.md (German), the protocol docs/PROTOCOL.md (update it with every change of the host API, discovery, SDK or bridge).
 Stack: ASP.NET Core **.NET 10**, **Razor Pages**, EF Core + **PostgreSQL 17** (schema `matgame`; every game its own schema), MatUi (copied, never edited),

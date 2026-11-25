@@ -15,6 +15,7 @@ services:
         bunnywarfare: ../BunnyWarfare
         kingbee: ../KingBee
         turbotoys: ../TurboToys
+        driftking: ../DriftKing
         vectorwings: ../VectorWings
       args:
         GAMES: all

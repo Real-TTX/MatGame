@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # MatGame with its games. The games come from the sibling repositories as named build contexts:
-#   docker build --build-context nightshift=../NightShift --build-context bunnywarfare=../BunnyWarfare --build-context kingbee=../KingBee --build-context turbotoys=../TurboToys --build-context vectorwings=../VectorWings -t matgame:local .
+#   docker build --build-context nightshift=../NightShift --build-context bunnywarfare=../BunnyWarfare --build-context kingbee=../KingBee --build-context turbotoys=../TurboToys --build-context driftking=../DriftKing --build-context vectorwings=../VectorWings -t matgame:local .
 # (docker-compose.local.yml and the CI pass them; the folder layout /src/MatGame, /src/BunnyWarfare, /src/KingBee, /src/TurboToys keeps the relative ProjectReferences).
 # GAMES chooses the games compiled in: "all" (default), "none", or a list like "bunnywarfare;kingbee" (MSBuild property MatGameGames).
 
@@ -47,6 +47,7 @@ COPY --from=nightshift . NightShift/
 COPY --from=bunnywarfare . BunnyWarfare/
 COPY --from=kingbee-web /src/KingBee KingBee/
 COPY --from=turbotoys . TurboToys/
+COPY --from=driftking . DriftKing/
 COPY --from=vectorwings . VectorWings/
 COPY --from=vectorwings-web /src/VectorWings/src/VectorWings.Module/wwwroot/ VectorWings/src/VectorWings.Module/wwwroot/
 # build output of a developer's machine (Windows paths in obj/) must never reach the restore

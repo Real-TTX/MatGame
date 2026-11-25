@@ -13,6 +13,8 @@
     <MatGameGames Condition="'$(MatGameGames)' == ''">all</MatGameGames>
     <GameNightShift Condition="('$(MatGameGames)' == 'all' And Exists('../../../NightShift/NightShift.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';nightshift;'))">true</GameNightShift>
     <DefineConstants Condition="'$(GameNightShift)' == 'true'">$(DefineConstants);GAME_NIGHTSHIFT</DefineConstants>
+    <GameDriftKing Condition="('$(MatGameGames)' == 'all' And Exists('../../../DriftKing/src/DriftKing.Module/DriftKing.Module.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';driftking;'))">true</GameDriftKing>
+    <DefineConstants Condition="'$(GameDriftKing)' == 'true'">$(DefineConstants);GAME_DRIFTKING</DefineConstants>
     <GameBunnyWarfare Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';bunnywarfare;'))">true</GameBunnyWarfare>
     <GameKingBee Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';kingbee;'))">true</GameKingBee>
     <GameTurboToys Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';turbotoys;'))">true</GameTurboToys>
@@ -29,6 +31,10 @@
 
   <ItemGroup Condition="'$(GameNightShift)' == 'true'">
     <ProjectReference Include="../../../NightShift/NightShift.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GameDriftKing)' == 'true'">
+    <ProjectReference Include="../../../DriftKing/src/DriftKing.Module/DriftKing.Module.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(GameBunnyWarfare)' == 'true'">
