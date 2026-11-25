@@ -75,7 +75,7 @@ Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebenei
 ./scripts/redeploy.ps1 -Clean          # mit leerer Datenbank
 ```
 
-- App http://localhost:2770 · pgAdmin http://localhost:2771 · Postgres `localhost:2775` (Benutzer/Passwort `matgame`)
+- App http://localhost:2770 · pgAdmin http://localhost:2790 · Postgres `localhost:2775` (Benutzer/Passwort `matgame`)
 - `dotnet build MatGame.slnx`, `dotnet test MatGame.slnx` (die Tests des ganzen Hosts laufen mit `MATGAME_TEST_DB`, siehe [CLAUDE.md](CLAUDE.md))
 - `-p:MatGameGames=none` baut den Host ohne Spiele.
 

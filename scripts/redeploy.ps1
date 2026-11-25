@@ -30,7 +30,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'docker compose ist fehlgeschlagen.' }
 
     Write-Host ''
-    Write-Host "MatGame laeuft auf http://localhost:2770 (Spiele: $Games, pgAdmin: http://localhost:2771)" -ForegroundColor Green
+    Write-Host "MatGame laeuft auf http://localhost:2770 (Spiele: $Games, pgAdmin: http://localhost:2790)" -ForegroundColor Green
 }
 finally {
     Pop-Location

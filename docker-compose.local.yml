@@ -2,7 +2,7 @@
 #   ./scripts/redeploy.ps1              (rebuilds and starts the stack: the way to test every change of MatGame and of the games)
 #   docker compose -f docker-compose.local.yml up -d --build
 #   App:      http://localhost:2770
-#   pgAdmin:  http://localhost:2771   (no sign-in; database password: matgame)
+#   pgAdmin:  http://localhost:2790   (no sign-in; database password: matgame)
 #   Postgres: localhost:2775          (for "dotnet run" outside Docker, see appsettings.Development.json)
 name: matgame-local
 
@@ -50,7 +50,7 @@ services:
     image: dpage/pgadmin4:latest
     restart: unless-stopped
     ports:
-      - "2771:80"
+      - "2790:80"
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@matgame.example.com
       PGADMIN_DEFAULT_PASSWORD: matgame

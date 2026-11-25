@@ -12,7 +12,7 @@ DriftKing (`../DriftKing/src/DriftKing.Module`; compiled in when the folder exis
 VectorWings (`../VectorWings/src/VectorWings.Module`; own image on port 2776, its Babylon.js client is bundled by `npm run build` before the .NET build).
 The concept is docs/KONZEPT.md (German), the protocol docs/PROTOCOL.md (update it with every change of the host API, discovery, SDK or bridge).
 Stack: ASP.NET Core **.NET 10**, **Razor Pages**, EF Core + **PostgreSQL 17** (schema `matgame`; every game its own schema), MatUi (copied, never edited),
-MatPlatform (copied by `node ../MatDesign/tools/matplatform-copy.js src/MatGame`, never edited here), Docker. Port **2770** (pgAdmin 2771, local Postgres 2775).
+MatPlatform (copied by `node ../MatDesign/tools/matplatform-copy.js src/MatGame`, never edited here), Docker. Port **2770** (pgAdmin 2790, local Postgres 2775).
 Accent violet `#6d28d9` (not yet in MatDesign's `AppRegistry.cs`: add it there).
 
 ## Build / run / test

@@ -15,4 +15,4 @@ done
 if [ "$CLEAN" = 1 ]; then docker compose -f docker-compose.local.yml down -v --remove-orphans; fi
 docker compose -f docker-compose.local.yml build --build-arg "GAMES=$GAMES" --build-arg "BuildDate=$(date -u +%Y%m%d)" web
 docker compose -f docker-compose.local.yml up -d --remove-orphans
-echo "MatGame laeuft auf http://localhost:2770 (Spiele: $GAMES, pgAdmin: http://localhost:2771)"
+echo "MatGame laeuft auf http://localhost:2770 (Spiele: $GAMES, pgAdmin: http://localhost:2790)"

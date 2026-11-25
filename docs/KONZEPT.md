@@ -276,5 +276,5 @@ Wie die Hülle arbeitet:
 **Noch offen:**
 
 1. Name des offiziellen Masters im Portal, etwa „Matthix Games“, und ein Logo für MatGame.
-2. ~~Port und Akzentfarbe~~ **Umsetzung:** Port 2770 (pgAdmin 2771, lokales Postgres 2775), Akzent Violett `#6d28d9` (noch in MatDesigns `AppRegistry` eintragen).
+2. ~~Port und Akzentfarbe~~ **Umsetzung:** Port 2770 (pgAdmin 2790, lokales Postgres 2775), Akzent Violett `#6d28d9` (noch in MatDesigns `AppRegistry` eintragen).
 3. Code-Signing-Zertifikat für Windows sowie Apple- und Google-Konten: wann besorgen.
