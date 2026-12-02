@@ -49,7 +49,7 @@ Accent violet `#6d28d9` (not yet in MatDesign's `AppRegistry.cs`: add it there).
   the migrations history lives in the schema too. A game never touches the host's schema.
 - **UI:** the administration is MatUi (rules of the MatDesign rulebook: toolbar/table/pager lists, edit pages with md-buttons, tabs, show-if). The admin kit
   (tag helpers, partials `_Toolbar`, `_Pager`, `_FormSummary`, `_Empty`, `ToolbarModel`, `PagerModel`, `Ui`) lives in **MatGame.Sdk** so plugins use the same.
-  The portal (`Pages/Index`, `Link`, `Account/*`, `About`, `Error`: layout `_PortalLayout`, `css/portal.css`, `js/portal.js`) is the games' cartoon look, not MatUi.
+  The portal (`Pages/Index`, `Link`, `Account/*`, `About`, `Error`: layout `_PortalLayout`, `css/portal.css`, `js/portal.js`) is the games' cartoon look, not MatUi. The look is `airy` (`data-look` on `<html>` in every layout, MatDesign rule COLOR-12).
 
 ## Map
 
