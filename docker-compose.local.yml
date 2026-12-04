@@ -11,6 +11,7 @@ services:
     build:
       context: .
       additional_contexts:
+        stuntex: ../StuntEx
         nightshift: ../NightShift
         bunnywarfare: ../BunnyWarfare
         kingbee: ../KingBee

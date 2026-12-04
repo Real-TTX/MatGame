@@ -11,6 +11,8 @@
   -->
   <PropertyGroup>
     <MatGameGames Condition="'$(MatGameGames)' == ''">all</MatGameGames>
+    <GameStuntEx Condition="('$(MatGameGames)' == 'all' And Exists('../../../StuntEx/src/StuntEx.Module/StuntEx.Module.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';stuntex;'))">true</GameStuntEx>
+    <DefineConstants Condition="'$(GameStuntEx)' == 'true'">$(DefineConstants);GAME_STUNTEX</DefineConstants>
     <GameNightShift Condition="('$(MatGameGames)' == 'all' And Exists('../../../NightShift/NightShift.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';nightshift;'))">true</GameNightShift>
     <DefineConstants Condition="'$(GameNightShift)' == 'true'">$(DefineConstants);GAME_NIGHTSHIFT</DefineConstants>
     <GameDriftKing Condition="('$(MatGameGames)' == 'all' And Exists('../../../DriftKing/src/DriftKing.Module/DriftKing.Module.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';driftking;'))">true</GameDriftKing>
@@ -27,6 +29,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatGame.Sdk\MatGame.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GameStuntEx)' == 'true'">
+    <ProjectReference Include="../../../StuntEx/src/StuntEx.Module/StuntEx.Module.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(GameNightShift)' == 'true'">

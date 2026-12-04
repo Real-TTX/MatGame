@@ -58,14 +58,17 @@ Name des Servers, Registrierung, Gäste und eine neue Adresse (Domainwechsel) st
 
 | Spiel | Repo | Adresse | Plugin |
 |---|---|---|---|
+| StuntEx | [Real-TTX/StuntEx](https://github.com/Real-TTX/StuntEx) | `/stuntex/` | `StuntEx.Module` |
 | BunnyWarfare | [Real-TTX/BunnyWarfare](https://github.com/Real-TTX/BunnyWarfare) | `/bunnywarfare/` | `BunnyWarfare.Module` |
 | King Bee | [Real-TTX/KingBee](https://github.com/Real-TTX/KingBee) | `/kingbee/` | `KingBee.Module` |
 | TurboToys | [Real-TTX/TurboToys](https://github.com/Real-TTX/TurboToys) | `/turbotoys/` | `TurboToys.Module` |
 | DriftKing | [Real-TTX/DriftKing](https://github.com/Real-TTX/DriftKing) | `/driftking/` | `DriftKing.Module` (eingebaut, wenn `../DriftKing` da ist) |
 | VectorWings | [Real-TTX/VectorWings](https://github.com/Real-TTX/VectorWings) | `/vectorwings/` | `VectorWings.Module` |
 
-Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebeneinander (`Development/MatGame`, `Development/BunnyWarfare`,
+Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebeneinander (`Development/MatGame`, `Development/StuntEx`, `Development/BunnyWarfare`,
 `Development/KingBee`, `Development/TurboToys`, `Development/VectorWings`), lokal genauso wie in der CI und im Docker-Build.
+
+StuntEx startet im Browser mit einer eigenen Kopie von Stunts 1.1. Die Spieldateien werden auf dem Gerät des Spielers eingelesen. Im Netzwerk braucht der Browser HTTPS, lokal genügt `http://localhost`. Ein vorgeschalteter Proxy muss die Header `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` für `/stuntex/` durchreichen.
 
 ## Entwickeln
 
