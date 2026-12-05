@@ -7,7 +7,7 @@ import { PROTOCOL, versionHeaders } from './version.js';
 
 const KEY = 'servers';
 
-/** "games.matthix.de/" → "https://games.matthix.de"; null for an empty input. localhost and IPs may use http. */
+/** "games.rltx.de/" → "https://games.rltx.de"; null for an empty input. localhost and IPs may use http. */
 export function normalizeServer(input) {
     let text = String(input ?? '').trim();
     if (!text) return null;
@@ -22,8 +22,25 @@ export function normalizeServer(input) {
 async function load() {
     const info = await host.info();
     const saved = await storage.get(KEY, null);
-    if (saved && Array.isArray(saved.list)) return saved;
     const first = normalizeServer(info.defaultServer);
+    if (saved && Array.isArray(saved.list)) {
+        const oldPublic = 'https://games.matthix.de';
+        const previous = saved.list.find(s => s.builtIn && s.url === oldPublic);
+        if (first === 'https://games.rltx.de' && previous) {
+            const existing = saved.list.find(s => s.url === first);
+            if (existing) {
+                existing.builtIn = true;
+                existing.name ??= previous.name;
+                existing.lastUsed ??= previous.lastUsed;
+                saved.list = saved.list.filter(s => s !== previous);
+            } else {
+                previous.url = first;
+            }
+            if (saved.current === oldPublic) saved.current = first;
+            await save(saved);
+        }
+        return saved;
+    }
     return { list: first ? [{ url: first, name: null, lastUsed: null, builtIn: true }] : [], current: first };
 }
 

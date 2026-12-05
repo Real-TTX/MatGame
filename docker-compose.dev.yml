@@ -4,7 +4,7 @@
 # Optional settings (environment of the web service, see README "Einstellungen"):
 #   MATGAME_GAMES: "bunnywarfare,kingbee"          only these games (default: all compiled in)
 #   MAT_API_KEY: "..."                             the key of the Mat platform API (/api/state, /api/configure ...)
-#   MAT_PUBLIC_URL: "https://games.example.com"    the public address (links of the device sign-in)
+#   MAT_PUBLIC_URL: "https://games.rltx.de"    the public address (links of the device sign-in)
 #   MATIDENTITY_AUTHORITY / MATIDENTITY_CLIENT_ID / MATIDENTITY_CLIENT_SECRET: sign-in through MatIdentity
 name: matgame-dev
 
@@ -12,6 +12,8 @@ services:
   web:
     image: ghcr.io/real-ttx/matgame:nightly
     restart: unless-stopped
+    environment:
+      - MAT_PUBLIC_URL
     ports:
       - "2770:2770"
     volumes:
