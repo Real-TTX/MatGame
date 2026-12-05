@@ -2,7 +2,6 @@ using MatGame.Business;
 using MatGame.Sdk;
 using MatGame.Tests.SampleGame;
 using MatGame.Web;
-using Microsoft.AspNetCore.Http;
 
 namespace MatGame.Tests;
 
@@ -69,28 +68,6 @@ public sealed class RulesTests
         Assert.Single(GameHost.Choose(all, null));
         Assert.Single(GameHost.Choose(all, "sample, other"));
         Assert.Empty(GameHost.Choose(all, "kingbee"));
-    }
-
-    [Theory]
-    [InlineData("/stuntex", false)]
-    [InlineData("/stuntex/", false)]
-    [InlineData("/stuntex/index.html", false)]
-    [InlineData("/STUNTEX/INDEX.HTML", false)]
-    [InlineData("/stuntex/hd", true)]
-    [InlineData("/stuntex/worker.js", true)]
-    [InlineData("/stuntex/other/index.html", true)]
-    [InlineData("/kingbee/", false)]
-    public async Task The_DOS_player_can_embed_while_the_HD_game_and_worker_stay_isolated(string path, bool isolated)
-    {
-        var context = new DefaultHttpContext();
-        context.Request.Path = path;
-
-        await new SecurityHeaders(_ => Task.CompletedTask).InvokeAsync(context);
-
-        var headers = context.Response.Headers;
-        Assert.Equal(isolated ? "same-origin" : "", headers["Cross-Origin-Opener-Policy"].ToString());
-        Assert.Equal(isolated ? "require-corp" : "", headers["Cross-Origin-Embedder-Policy"].ToString());
-        Assert.Equal("SAMEORIGIN", headers.XFrameOptions.ToString());
     }
 
     [Fact]

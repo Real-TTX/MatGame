@@ -125,14 +125,6 @@ public sealed class SecurityHeaders(RequestDelegate next)
         var headers = context.Response.Headers;
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "same-origin";
-        // The DOS entry page loads external js-dos resources. The HD player and worker need isolation for shared memory.
-        if (context.Request.Path.StartsWithSegments("/stuntex", out var gamePath)
-            && gamePath.HasValue && gamePath != "/" && gamePath != "/index.html")
-        {
-            headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            headers["Cross-Origin-Embedder-Policy"] = "require-corp";
-        }
-
         if (!context.Request.Path.StartsWithSegments("/api"))
         {
             headers.XFrameOptions = "SAMEORIGIN";
