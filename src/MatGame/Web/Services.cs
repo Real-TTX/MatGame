@@ -125,7 +125,7 @@ public sealed class SecurityHeaders(RequestDelegate next)
         var headers = context.Response.Headers;
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "same-origin";
-        // The landing page embeds the DOS player; the HD game and its worker share memory.
+        // The DOS entry page loads external js-dos resources. The HD player and worker need isolation for shared memory.
         if (context.Request.Path.StartsWithSegments("/stuntex", out var gamePath)
             && gamePath.HasValue && gamePath != "/" && gamePath != "/index.html")
         {

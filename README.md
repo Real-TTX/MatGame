@@ -68,7 +68,9 @@ Name des Servers, Registrierung, Gäste und eine neue Adresse (Domainwechsel) st
 Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebeneinander (`Development/MatGame`, `Development/StuntEx`, `Development/BunnyWarfare`,
 `Development/KingBee`, `Development/TurboToys`, `Development/VectorWings`), lokal genauso wie in der CI und im Docker-Build.
 
-Unter `/stuntex/` können Besucher das ursprüngliche DOS-Spiel **Stunts** mit Streckeneditor direkt im Browser starten. Der eingebettete Player des Internet Archive stellt die Spieldateien bereit. Ein vorgeschalteter Proxy muss die vom Host je nach Spielseite gesetzten Header `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` durchreichen.
+Unter `/stuntex/` startet **Stunts 1.0** mit Cockpit und Streckeneditor direkt im Browser. js-dos 8.5.4 lädt die öffentliche DOS-Demo per CORS von der Projektseite. Besucher benötigen dafür eine Internetverbindung. Bei Ladeproblemen führt ein Link zum Internet Archive. Die frühere Adresse `/stuntex/fahren` leitet zur Startseite weiter. [Demo auf js-dos.com](https://js-dos.com/Stunts/)
+
+Für **Stunts 1.1 in HD** können Besucher unter `/stuntex/hd` ihre eigene Kopie lokal öffnen. Liegt `stunts11.zip` im Datenvolume unter `/data/games/stuntex/`, startet die Spielkarte den HD-Modus mit dieser Serverkopie. Der DOS-Direktstart bleibt unter `/stuntex/?classic=1` erreichbar. Ein vorgeschalteter Proxy muss die vom Host je nach Spielseite gesetzten Header `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` durchreichen.
 
 ## Entwickeln
 
