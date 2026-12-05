@@ -68,7 +68,7 @@ Name des Servers, Registrierung, Gäste und eine neue Adresse (Domainwechsel) st
 Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebeneinander (`Development/MatGame`, `Development/StuntEx`, `Development/BunnyWarfare`,
 `Development/KingBee`, `Development/TurboToys`, `Development/VectorWings`), lokal genauso wie in der CI und im Docker-Build.
 
-StuntEx startet im Browser mit einer eigenen Kopie von Stunts 1.1. Die Spieldateien werden auf dem Gerät des Spielers eingelesen. Im Netzwerk braucht der Browser HTTPS, lokal genügt `http://localhost`. Ein vorgeschalteter Proxy muss die Header `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` für `/stuntex/` durchreichen.
+Die StuntEx-Strecke startet im Browser über **Rennen starten**. Für den optionalen HD-Modus wählt der Spieler eine eigene Kopie von Stunts 1.1 auf seinem Gerät. Dieser Modus benötigt HTTPS oder `http://localhost`. Ein vorgeschalteter Proxy muss die Header `Cross-Origin-Opener-Policy` und `Cross-Origin-Embedder-Policy` für `/stuntex/` durchreichen.
 
 ## Entwickeln
 
