@@ -180,6 +180,7 @@ jobs:
       - name: Check the scripts
         shell: bash
         run: |
+          node --test MatGame/tests/sdk/*.test.mjs
           for f in MatGame/sdk/js/*.js MatGame/src/MatGame/wwwroot/js/*.js; do node --check --input-type=module < "$f" || exit 1; done
 
       - name: Resolve version string
