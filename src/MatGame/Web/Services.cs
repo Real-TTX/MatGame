@@ -125,8 +125,9 @@ public sealed class SecurityHeaders(RequestDelegate next)
         var headers = context.Response.Headers;
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "same-origin";
-        // The StuntEx player and its worker share game memory through SharedArrayBuffer.
-        if (context.Request.Path.StartsWithSegments("/stuntex"))
+        // The landing page embeds the DOS player; the HD game and its worker share memory.
+        if (context.Request.Path.StartsWithSegments("/stuntex", out var gamePath)
+            && gamePath.HasValue && gamePath != "/" && gamePath != "/index.html")
         {
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers["Cross-Origin-Embedder-Policy"] = "require-corp";
