@@ -18,6 +18,9 @@ try {
     # Windows PowerShell 5.1 turns the progress lines docker writes to stderr into errors: judge by the exit code.
     $ErrorActionPreference = 'Continue'
     $compose = @('compose', '-f', 'docker-compose.local.yml')
+    if (Test-Path '../PocketGolf/src/PocketGolf.Web/PocketGolf.Web.csproj') {
+        $compose += @('-f', 'docker-compose.pocketgolf.yml')
+    }
     if ($Clean) {
         docker @compose down -v --remove-orphans
     }

@@ -14,6 +14,9 @@ public static class Games
 
     public static IEnumerable<IGameModule> All()
     {
+#if GAME_POCKETGOLF
+        yield return new PocketGolf.Web.PocketGolfModule();
+#endif
 #if GAME_STUNTEX
         yield return new StuntEx.StuntExModule();
 #endif
