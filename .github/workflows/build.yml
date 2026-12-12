@@ -59,7 +59,7 @@ jobs:
           esac
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then channel=local; fi
           # MatGame and the games follow the branch when they have it, else main
-          for repo in MatGame StuntEx BunnyWarfare KingBee TurboToys VectorWings; do
+          for repo in MatGame PocketGolf StuntEx BunnyWarfare KingBee TurboToys VectorWings; do
             if git ls-remote --exit-code --heads "https://github.com/${OWNER}/${repo}.git" "$branch" >/dev/null 2>&1; then ref="$branch"; else ref=main; fi
             echo "ref_$(echo "$repo" | tr '[:upper:]' '[:lower:]')=$ref" >> "$GITHUB_OUTPUT"
           done
@@ -74,6 +74,12 @@ jobs:
         with:
           path: MatGame
           ref: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && github.ref || steps.ver.outputs.ref_matgame }}
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.OWNER }}/PocketGolf
+          ref: ${{ steps.ver.outputs.ref_pocketgolf }}
+          path: PocketGolf
 
       - uses: actions/checkout@v4
         with:
@@ -248,6 +254,7 @@ jobs:
         with:
           context: MatGame
           build-contexts: |
+            pocketgolf=PocketGolf
             stuntex=StuntEx
             nightshift=NightShift
             bunnywarfare=BunnyWarfare
@@ -258,6 +265,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
+            POCKETGOLF_CONTEXT=pocketgolf
             Channel=${{ steps.ver.outputs.channel }}
             BuildNumber=${{ steps.ver.outputs.build }}
             BuildDate=${{ steps.ver.outputs.date }}

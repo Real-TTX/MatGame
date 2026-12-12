@@ -58,6 +58,7 @@ Name des Servers, Registrierung, Gäste und eine neue Adresse (Domainwechsel) st
 
 | Spiel | Repo | Adresse | Plugin |
 |---|---|---|---|
+| PocketGolf | [Real-TTX/PocketGolf](https://github.com/Real-TTX/PocketGolf) | `/pocketgolf/` | `PocketGolf.Web` (3D-Minigolf, Mehrspieler und Bots) |
 | StuntEx | [Real-TTX/StuntEx](https://github.com/Real-TTX/StuntEx) | `/stuntex/` | `StuntEx.Module` |
 | BunnyWarfare | [Real-TTX/BunnyWarfare](https://github.com/Real-TTX/BunnyWarfare) | `/bunnywarfare/` | `BunnyWarfare.Module` |
 | King Bee | [Real-TTX/KingBee](https://github.com/Real-TTX/KingBee) | `/kingbee/` | `KingBee.Module` |
@@ -71,6 +72,8 @@ Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebenei
 Unter `/stuntex/` öffnet StuntEx seine Garage. Fahrzeug und Getriebe stehen für die HD-Cockpitfahrt unter `/stuntex/fahren` bereit. Über `/stuntex/editor` entwerfen Besucher eigene Rundkurse mit Rampen und speichern sie im Browser. MatGame liefert Spiel, Grafik und Fahrzeuge selbst aus.
 
 ## Entwickeln
+
+PocketGolf wird beim lokalen Build aus `../PocketGolf` eingebunden. Die Redeploy-Skripte erkennen den Ordner. Bei einem direkten Docker-Build die Compose-Dateien mit `-f docker-compose.local.yml -f docker-compose.pocketgolf.yml` kombinieren. Die Verwaltung für Räume und Spielwelten liegt unter `/Admin/PocketGolf`. Der Reverse-Proxy muss WebSockets für `/pocketgolf/hub` weiterleiten.
 
 ```powershell
 ./scripts/redeploy.ps1                 # baut MatGame mit beiden Spielen und startet den lokalen Stack
