@@ -31,7 +31,7 @@ Accent violet `#6d28d9` (not yet in MatDesign's `AppRegistry.cs`: add it there).
 - Migrations of the host: `dotnet tool restore`, then `MatGameGames=none dotnet ef migrations add <Name> -p src/MatGame -o Data/Migrations`. The host migrates at
   start, then starts every game (each migrates its own schema in `StartAsync`).
 - JS: `node --check --input-type=module < file.js` for `sdk/js/*.js` and `src/MatGame/wwwroot/js/*.js`.
-- Browser checks: Playwright with the installed Edge (headless), screenshots at 1366x768 and 390px – look at them.
+- Browser checks: Playwright's own headless shell, screenshots at 1366x768 and 390px – look at them.
 - The app shell (`src/MatGame.Shell`, Windows): test it in a real game app (BunnyWarfare.App / KingBee.App): start the exe with
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and `MATGAME_NO_UPDATES=1`, then drive the page with Playwright's `chromium.connectOverCDP`.
   Local builds (`local-…`) never offer to install or update; `MATGAME_WEBROOT=<folder containing <game>/>` serves the web files from disk, `MATGAME_DEVTOOLS=1` the dev tools,
