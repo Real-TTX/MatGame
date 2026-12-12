@@ -14,6 +14,9 @@ public static class Games
 
     public static IEnumerable<IGameModule> All()
     {
+#if GAME_PUTTPANIC
+        yield return new PuttPanic.Web.PuttPanicModule();
+#endif
 #if GAME_STUNTEX
         yield return new StuntEx.StuntExModule();
 #endif

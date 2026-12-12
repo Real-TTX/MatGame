@@ -18,6 +18,9 @@ try {
     # Windows PowerShell 5.1 turns the progress lines docker writes to stderr into errors: judge by the exit code.
     $ErrorActionPreference = 'Continue'
     $compose = @('compose', '-f', 'docker-compose.local.yml')
+    if (Test-Path '../PuttPanic/src/PuttPanic.Web/PuttPanic.Web.csproj') {
+        $compose += @('-f', 'docker-compose.puttpanic.yml')
+    }
     if ($Clean) {
         docker @compose down -v --remove-orphans
     }

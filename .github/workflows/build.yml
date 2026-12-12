@@ -130,6 +130,34 @@ jobs:
         if: steps.nightshift.outcome == 'skipped'
         run: mkdir -p NightShift
 
+      - name: Check PuttPanic build source
+        id: golf
+        shell: bash
+        env:
+          BRANCH: ${{ steps.ver.outputs.branch }}
+        run: |
+          url="https://github.com/${OWNER}/PuttPanic.git"
+          if git ls-remote --exit-code --heads "$url" "$BRANCH" >/dev/null 2>&1; then
+            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads "$url" main >/dev/null 2>&1; then
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out PuttPanic
+        id: golf_checkout
+        if: steps.golf.outputs.ref != '' || (github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.OWNER }}/PuttPanic
+          ref: ${{ steps.golf.outputs.ref || 'main' }}
+          path: PuttPanic
+          token: ${{ steps.golf.outputs.ref && github.token || secrets.MATGAME_GAMES_READ_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Provide empty Docker context when PuttPanic is omitted
+        if: steps.golf_checkout.outcome == 'skipped'
+        run: mkdir -p PuttPanic
+
       # DriftKing (Real-TTX/DriftKing) is built in when its repository is there: the branch of the build, else main; otherwise an empty context (MatGame.csproj leaves it out)
       - name: Check out DriftKing when available
         shell: bash
@@ -248,6 +276,7 @@ jobs:
         with:
           context: MatGame
           build-contexts: |
+            puttpanic=PuttPanic
             stuntex=StuntEx
             nightshift=NightShift
             bunnywarfare=BunnyWarfare
@@ -258,6 +287,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
+            PUTTPANIC_CONTEXT=puttpanic
             Channel=${{ steps.ver.outputs.channel }}
             BuildNumber=${{ steps.ver.outputs.build }}
             BuildDate=${{ steps.ver.outputs.date }}

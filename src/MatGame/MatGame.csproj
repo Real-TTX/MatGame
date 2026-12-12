@@ -11,6 +11,8 @@
   -->
   <PropertyGroup>
     <MatGameGames Condition="'$(MatGameGames)' == ''">all</MatGameGames>
+    <GamePuttPanic Condition="('$(MatGameGames)' == 'all' And Exists('../../../PuttPanic/src/PuttPanic.Web/PuttPanic.Web.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';puttpanic;'))">true</GamePuttPanic>
+    <DefineConstants Condition="'$(GamePuttPanic)' == 'true'">$(DefineConstants);GAME_PUTTPANIC</DefineConstants>
     <GameStuntEx Condition="('$(MatGameGames)' == 'all' And Exists('../../../StuntEx/src/StuntEx.Module/StuntEx.Module.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';stuntex;'))">true</GameStuntEx>
     <DefineConstants Condition="'$(GameStuntEx)' == 'true'">$(DefineConstants);GAME_STUNTEX</DefineConstants>
     <GameNightShift Condition="('$(MatGameGames)' == 'all' And Exists('../../../NightShift/NightShift.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';nightshift;'))">true</GameNightShift>
@@ -29,6 +31,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatGame.Sdk\MatGame.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GamePuttPanic)' == 'true'">
+    <ProjectReference Include="../../../PuttPanic/src/PuttPanic.Web/PuttPanic.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(GameStuntEx)' == 'true'">

@@ -1,0 +1,8 @@
+# With a sibling checkout, scripts/redeploy adds the PuttPanic build context.
+services:
+  web:
+    build:
+      additional_contexts:
+        puttpanic: ../PuttPanic
+      args:
+        PUTTPANIC_CONTEXT: puttpanic

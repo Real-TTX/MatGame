@@ -12,7 +12,11 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-if [ "$CLEAN" = 1 ]; then docker compose -f docker-compose.local.yml down -v --remove-orphans; fi
-docker compose -f docker-compose.local.yml build --build-arg "GAMES=$GAMES" --build-arg "BuildDate=$(date -u +%Y%m%d)" web
-docker compose -f docker-compose.local.yml up -d --remove-orphans
+set -- -f docker-compose.local.yml
+if [ -f ../PuttPanic/src/PuttPanic.Web/PuttPanic.Web.csproj ]; then
+  set -- "$@" -f docker-compose.puttpanic.yml
+fi
+if [ "$CLEAN" = 1 ]; then docker compose "$@" down -v --remove-orphans; fi
+docker compose "$@" build --build-arg "GAMES=$GAMES" --build-arg "BuildDate=$(date -u +%Y%m%d)" web
+docker compose "$@" up -d --remove-orphans
 echo "MatGame laeuft auf http://localhost:2770 (Spiele: $GAMES, pgAdmin: http://localhost:2790)"
