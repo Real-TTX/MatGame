@@ -214,8 +214,8 @@ Wie die Hülle arbeitet:
 - **Pro Spiel ein App-Projekt** mit Name, Icon und Store-Eintrag. Es setzt sich zusammen aus `MatGame.Shell`, dem Web-Build und, wenn nötig, dem Spielkern (`BunnyWarfare.Core`).
 - **Windows:**
   - unverpackte exe, die sich selbst installiert, mit `--update`, `--quiet` und `--uninstall`,
-  - Release-Feed von GitHub mit SHA-256 und Kanal Release/Nightly, nach dem ThixClip/ThixLauncher-Muster,
-  - je Spiel ein Eintrag im ThixLauncher-Katalog,
+  - Release-Feed von GitHub mit SHA-256 und Kanal Release/Nightly, nach dem ThixClip/MatLauncher-Muster,
+  - je Spiel ein Eintrag im MatLauncher-Katalog,
   - ein Code-Signing-Zertifikat gegen die SmartScreen-Warnung einplanen.
   - Ausweichweg, falls MAUI unter Windows hakt: dieselbe Brücke in einer WinForms-Hülle mit WebView2.
 - **Mobil:** Android über den Play Store (25 $ einmalig), iOS über den App Store (99 $ im Jahr), gebaut auf einem Mac oder einem macOS-Runner. Vorher Pflicht: Touch-Steuerung und eine Grafikstufe „Niedrig“.
@@ -258,7 +258,7 @@ Wie die Hülle arbeitet:
 | **1 MatGame-Grundgerüst** | Repo, Host, `IGameModule`, Konten + Gäste, Geräte-Anmeldung, Discovery, Portal, Admin-Gerüst, JS-SDK, Pakete, CI | Master läuft (noch ohne Spiele) | ~2 Wochen |
 | **2 BunnyWarfare als Plugin** | `BunnyWarfare.Core` + `.Module`, Basis-Pfad, `transport`, Admin-Seiten, Schema, Dev-Host, Import der alten Datenbank | BunnyWarfare auf `games.rltx.de/bunnywarfare` | 1,5–2 Wochen |
 | **3 KingBee als Plugin** | `KingBee.Module`, Basis-Pfad, Gast/Konto, Prüfsummen-Test | beide Spiele im Portal | 3–5 Tage |
-| **4 Windows-Apps** | MatGame.Shell (MAUI), Brücke, `LocalTransport` + `LocalTicker`, Offline-Profil, Setup/Update, CI, ThixLauncher | beide Spiele als Windows-App, offline + online | 1,5–2 Wochen |
+| **4 Windows-Apps** | MatGame.Shell (MAUI), Brücke, `LocalTransport` + `LocalTicker`, Offline-Profil, Setup/Update, CI, MatLauncher | beide Spiele als Windows-App, offline + online | 1,5–2 Wochen |
 | **5 Familie** | MatPlatform-Vertrag, MatIdentity, MatSMTP, Mattiverse-Katalog | MatGame per Klick in Mattiverse | ~1 Woche |
 | **6 Mobil** | Android, iOS, Touch, Grafikstufen, Stores | Apps in den Stores | 2–4 Wochen + Prüfung |
 | **7 Extras** | Freunde, Einladungen, Präsenz, macOS | – | nach Bedarf |
