@@ -96,6 +96,9 @@ internal sealed class GameWindow : Form
         };
         core.ContainsFullScreenElementChanged += (_, _) => SetFullscreen(core.ContainsFullScreenElement);
         core.ProcessFailed += (_, e) => ShellLog.Write($"browser process failed: {e.ProcessFailedKind} {e.Reason}");
+        using var fps = new StreamReader(typeof(GameWindow).Assembly.GetManifestResourceStream("game-fps.js")!);
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(
+            $"if (window === top && location.origin === '{_options.Origin}') {{\n{await fps.ReadToEndAsync()}\n}}");
         core.Navigate(_options.StartUrl);
         ShellLog.Write($"window open: {_options.StartUrl}");
     }

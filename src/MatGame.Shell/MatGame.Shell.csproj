@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatGame.Local\MatGame.Local.csproj" />
+    <EmbeddedResource Include="../MatGame/wwwroot/js/game-fps.js" LogicalName="game-fps.js" />
   </ItemGroup>
 
   <Import Project="MatGame.Shell.targets" />

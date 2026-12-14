@@ -15,6 +15,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\MatGame.Sdk\MatGame.Sdk.csproj" />
+    <EmbeddedResource Include="wwwroot/index.html" LogicalName="Sample.index.html" />
   </ItemGroup>
 
 </Project>
