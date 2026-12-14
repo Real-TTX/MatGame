@@ -14,6 +14,7 @@ MatGame ist der **Master** für BunnyWarfare, King Bee, TurboToys und alle spät
 stecken. Das öffentliche Portal ist unter [games.rltx.de](https://games.rltx.de/) erreichbar. Es bietet:
 
 - 🎮 **das Portal** – alle Spiele als Karten, ein Klick startet das Spiel im Browser,
+- 📊 **FPS-Anzeige** – im Portal auf **FPS** tippen oder im Spiel **F8** drücken. **Umschalt + F8** wechselt die Ecke. Der Browser speichert beides für alle Spiele. Die Anzeige schätzt die Bildrate anhand der Zeichenzyklen der größten aktiven Spielfläche. In Menüs ohne laufende Canvas-Animation steht „FPS · Browser“ für die Bildrate des Browsers.
 - 👤 **ein Konto für alle Spiele** – oder einfach **als Gast** losspielen (abschaltbar), später ein Konto daraus machen,
 - 📱 **die Geräte-Anmeldung der Apps** – die App zeigt einen Code, man bestätigt ihn im Browser (`/link`),
 - 🌐 **die Online-Partien jedes Spiels** – Lobbys, Partien, Ranglisten des Plugins unter `/<spiel>/`,

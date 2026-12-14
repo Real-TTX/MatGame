@@ -12,6 +12,10 @@
         <span class="mg-brand__name">@Model.Settings.Name</span>
     </a>
     <nav class="mg-top__actions">
+        <button type="button" class="mg-btn mg-fps" data-mg-fps-toggle aria-pressed="false" aria-keyshortcuts="F8"
+                aria-label="FPS in allen Spielen anzeigen" title="FPS in allen Spielen anzeigen (F8) · Ecke wechseln (Umschalt + F8)">
+            <span class="mg-fps__light" aria-hidden="true"></span>FPS <kbd>F8</kbd>
+        </button>
         @if (a is null)
         {
             <button type="button" class="mg-btn mg-btn--primary" data-open="auth">Anmelden</button>
@@ -174,3 +178,7 @@
 }
 
 <div class="mg-toast" id="mg-toast" role="status" hidden></div>
+
+@section Scripts {
+    <script defer src="~/js/game-fps.js" asp-append-version="true"></script>
+}

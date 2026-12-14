@@ -149,6 +149,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseResponseCompression();
 app.UseMiddleware<SecurityHeaders>();
+app.UseMiddleware<GamePageScripts>();
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
