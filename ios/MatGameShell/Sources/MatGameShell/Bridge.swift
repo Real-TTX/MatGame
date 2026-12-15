@@ -51,6 +51,7 @@ public final class Bridge {
                 "game": options.gameId,
                 "version": options.version,
                 "defaultServer": options.defaultServer ?? NSNull(),
+                "fixedServer": options.fixedServer && options.defaultServer != nil,
                 "channel": options.channel,
                 "local": "page",
             ] as [String: Any]
