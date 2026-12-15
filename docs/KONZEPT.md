@@ -4,7 +4,7 @@
 
 ## 1. Worum es geht
 
-MatGame ist der **Master der Mat-Spiele**: eine Docker-App wie MatCloud, in der die Spiele als **Plugins** stecken. Man ruft eine Adresse auf, für das öffentliche Portal `games.rltx.de`, und findet dort:
+MatGame ist der **Master der Mat-Spiele**: eine Docker-App wie MatCloud, in der die Spiele als **Plugins** stecken. Man ruft eine Adresse auf, für das öffentliche Portal `games.matcloud.info`, und findet dort:
 
 - **das Portal:** alle Spiele mit Bild, ein Klick startet den Web-Client im Browser,
 - **ein Konto für alle Spiele**, wahlweise als Gast spielen,
@@ -56,7 +56,7 @@ Beide teilen sich Muster und Bausteine: Geräte-Anmeldung, kopierte Verträge, M
 ## 4. Aufbau des Masters
 
 ```
-https://games.rltx.de
+https://games.matcloud.info
 ├── /                         Portal: Spiele-Karten mit Screenshot, Anmelden / Gast, Profil
 ├── /bunnywarfare/            Web-Client des Spiels (vom Plugin), /bunnywarfare/Play/{token}
 ├── /bunnywarfare/api/...     Spiel-API des Plugins
@@ -153,7 +153,7 @@ public interface IGameModule
 
 ### 5.2 Domain und Standard-Adresse
 
-- Die Standard-Adresse wird **beim Bauen** festgelegt: `MatGameDefaultServer` in `Directory.Build.props`, für das öffentliche Portal `https://games.rltx.de`. In der App kann man sie ändern und weitere Server eintragen.
+- Die Standard-Adresse wird **beim Bauen** festgelegt: `MatGameDefaultServer` in `Directory.Build.props`, für das öffentliche Portal `https://games.matcloud.info`. In der App kann man sie ändern und weitere Server eintragen.
 - **Domainwechsel**, etwa zu `matgame.de`: Der alte Master meldet in der Discovery `"moved": "https://matgame.de"`. Die Apps übernehmen die neue Adresse dann selbst, Konten und Token bleiben gültig, weil es derselbe Server ist. Die alte Domain leitet weiter.
 
 ## 6. Die Spiele als Plugins
@@ -268,7 +268,7 @@ Wie die Hülle arbeitet:
 **Getroffen:**
 
 - Ein eigener Master **MatGame** mit Spielen als **Plugins** (Muster MatCloud), Portal mit Web-Client.
-- Öffentliche Domain: `games.rltx.de`. Ein späterer Wechsel nutzt `moved`.
+- Öffentliche Domain: `games.matcloud.info` (seit 16.12.2026 auf server1; vorher `games.rltx.de`, davor `games.matthix.de`). Die alte Adresse meldet `moved`, die Apps folgen samt Anmeldung.
 - Apps mit **.NET MAUI**.
 - Offline mit eigener lokaler Level-Kurve.
 - Gäste immer offline und auf Wunsch des Admins auch online.

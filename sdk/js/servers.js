@@ -2,12 +2,19 @@
 // In the browser it is always the page's own origin (the master that serves the game). In an app: the built-in default address
 // (host.info().defaultServer), servers the player added, the last used one, or none (= offline).
 
-import { host, storage } from './host.js';
+import { host, secure, storage } from './host.js';
 import { PROTOCOL, versionHeaders } from './version.js';
 
 const KEY = 'servers';
 
-/** "games.rltx.de/" → "https://games.rltx.de"; null for an empty input. localhost and IPs may use http. */
+/** The public master of the Mat games, and its earlier addresses (oldest first). */
+export const PUBLIC_SERVER = 'https://games.matcloud.info';
+const PREVIOUS_PUBLIC = ['https://games.matthix.de', 'https://games.rltx.de'];
+
+/** The key of a master's device token in the secure storage (session.js keeps it there). */
+export const tokenKey = server => `token:${server}`;
+
+/** "games.matcloud.info/" → "https://games.matcloud.info"; null for an empty input. localhost and IPs may use http. */
 export function normalizeServer(input) {
     let text = String(input ?? '').trim();
     if (!text) return null;
@@ -24,24 +31,38 @@ async function load() {
     const saved = await storage.get(KEY, null);
     const first = normalizeServer(info.defaultServer);
     if (saved && Array.isArray(saved.list)) {
-        const oldPublic = 'https://games.matthix.de';
-        const previous = saved.list.find(s => s.builtIn && s.url === oldPublic);
-        if (first === 'https://games.rltx.de' && previous) {
-            const existing = saved.list.find(s => s.url === first);
-            if (existing) {
-                existing.builtIn = true;
-                existing.name ??= previous.name;
-                existing.lastUsed ??= previous.lastUsed;
-                saved.list = saved.list.filter(s => s !== previous);
-            } else {
-                previous.url = first;
-            }
-            if (saved.current === oldPublic) saved.current = first;
-            await save(saved);
-        }
+        if (first === PUBLIC_SERVER && await adoptPrevious(saved, first)) await save(saved);
         return saved;
     }
     return { list: first ? [{ url: first, name: null, lastUsed: null, builtIn: true }] : [], current: first };
+}
+
+/** An app built with the current public address takes over the built-in entry of an earlier one: its name, last use, the choice and the sign-in. */
+async function adoptPrevious(saved, first) {
+    const previous = saved.list.filter(s => s.builtIn && PREVIOUS_PUBLIC.includes(s.url));
+    for (const old of previous) {
+        const from = old.url;
+        const existing = saved.list.find(s => s.url === first);
+        if (existing) {
+            existing.builtIn = true;
+            existing.name ??= old.name;
+            existing.lastUsed ??= old.lastUsed;
+            saved.list = saved.list.filter(s => s !== old);
+        } else {
+            old.url = first;
+        }
+        if (saved.current === from) saved.current = first;
+        await moveSignIn(from, first);
+    }
+    return previous.length > 0;
+}
+
+/** The device token of a master that moved goes along (the new address has the old one's accounts and keys); a token the new address already has wins. */
+async function moveSignIn(from, to) {
+    const token = await secure.get(tokenKey(from));
+    if (!token) return;
+    if (!(await secure.get(tokenKey(to)))) await secure.set(tokenKey(to), token);
+    await secure.remove(tokenKey(from));
 }
 
 async function save(state) {
@@ -116,7 +137,7 @@ export const servers = {
         return { ...doc, url: base };
     },
 
-    /** The master moved (discovery "moved"): the entry and the choice follow it. */
+    /** The master moved (discovery "moved"): the entry, the choice and the sign-in follow it. */
     async replace(from, to) {
         if (!host.isApp) return;
         const state = await load();
@@ -124,6 +145,7 @@ export const servers = {
         state.list = state.list.filter((s, i, all) => all.findIndex(o => o.url === s.url) === i);
         if (state.current === from) state.current = to;
         await save(state);
+        await moveSignIn(from, to);
     },
 
     /** The entry of the game in a discovery document, or null when the master does not have it (or it is switched off). */
