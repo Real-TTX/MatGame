@@ -14,6 +14,15 @@ public static class Games
 
     public static IEnumerable<IGameModule> All()
     {
+#if GAME_BEYONDTHEMAP
+        yield return new BeyondTheMap.Module.BeyondTheMapModule();
+#endif
+#if GAME_POCKETGOLF
+        yield return new PocketGolf.Web.PocketGolfModule();
+#endif
+#if GAME_STUNTEX
+        yield return new StuntEx.StuntExModule();
+#endif
 #if GAME_NIGHTSHIFT
         yield return new NightShift.NightShiftModule();
 #endif

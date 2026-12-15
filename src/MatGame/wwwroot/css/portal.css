@@ -64,6 +64,11 @@ body.mg-portal {
 .mg-btn:focus-visible, .mg-chip:focus-visible, .mg-tab:focus-visible, .mg-field input:focus-visible { outline: 3px solid var(--mg-violet); outline-offset: 2px; }
 .mg-btn--primary { background: var(--mg-carrot); color: #fff; -webkit-text-stroke: 0.6px var(--mg-line); paint-order: stroke fill; }
 .mg-btn--ghost { background: rgba(255, 244, 220, 0.75); }
+.mg-fps { padding: 8px 13px; gap: 7px; -webkit-tap-highlight-color: transparent; }
+.mg-fps__light { width: 12px; height: 12px; background: #d7be9d; border: 2px solid currentColor; border-radius: 50%; }
+.mg-fps kbd { font: 900 0.76rem/1 "Nunito", sans-serif; padding: 3px 4px; border: 1.5px solid currentColor; border-bottom-width: 3px; border-radius: 5px; }
+.mg-fps[aria-pressed="true"] { background: #a7f3b2; }
+.mg-fps[aria-pressed="true"] .mg-fps__light { background: #008648; }
 .mg-btn--danger { background: #ffd9d4; color: var(--mg-danger); }
 .mg-btn--small { min-height: 36px; padding: 6px 12px; font-size: 0.95rem; border-radius: 12px; box-shadow: 0 3px 0 var(--mg-line); }
 .mg-btn--wide { width: 100%; }
@@ -154,6 +159,11 @@ body.mg-portal {
 .mg-toast[hidden] { display: none; }
 
 @media (max-width: 640px) {
+  .mg-fps kbd, .mg-chip__name { display: none; }
+  .mg-fps { padding-inline: 10px; }
+  .mg-chip { padding: 4px; }
+  .mg-top__actions { gap: 7px; }
+  .mg-top__actions .mg-btn--primary { padding-inline: 12px; }
   .mg-hide-sm { display: none; }
   .mg-panel { padding: 20px 16px 18px; }
   .mg-form--row { grid-template-columns: minmax(0, 1fr); }

@@ -18,8 +18,14 @@ public sealed class SampleModule : IGameModule
 
     public void MapGame(IEndpointRouteBuilder game, GameEnvironment environment)
     {
-        game.MapGet("/", () => Results.Redirect($"{environment.BasePath}/index.html"));
+        game.MapGet("/", (HttpContext http) => http.Request.Path.Value!.EndsWith('/')
+            ? Results.Content("<!DOCTYPE html><html><body>Spielmenü</body></html>", "text/html")
+            : Results.Redirect($"{environment.BasePath}/"));
+        // Only the tests reference the sample, so its static assets are absent from the host's manifest.
+        game.MapGet("/index.html", () => Results.Stream(typeof(SampleModule).Assembly.GetManifestResourceStream("Sample.index.html")!, "text/html"));
+        game.MapGet("/status", () => Results.Text("OK"));
         var api = game.MapGroup("/api").ForGame(Info);
+        api.MapGet("/preview", () => Results.Content("<p>Vorschau</p>", "text/html"));
         api.MapGet("/ping", (HttpContext http) => Results.Ok(new { account = http.User.ToAccount(), device = http.User.IsDevice(), basePath = environment.BasePath }));
         api.MapPost("/echo", (Echo body) => Results.Ok(body));
     }

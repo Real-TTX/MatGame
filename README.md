@@ -14,6 +14,7 @@ MatGame ist der **Master** für BunnyWarfare, King Bee, TurboToys und alle spät
 stecken. Das öffentliche Portal ist unter [games.rltx.de](https://games.rltx.de/) erreichbar. Es bietet:
 
 - 🎮 **das Portal** – alle Spiele als Karten, ein Klick startet das Spiel im Browser,
+- 📊 **FPS-Anzeige** – im Portal auf **FPS** tippen oder im Spiel **F8** drücken. **Umschalt + F8** wechselt die Ecke. Der Browser speichert beides für alle Spiele. Die Anzeige schätzt die Bildrate anhand der Zeichenzyklen der größten aktiven Spielfläche. In Menüs ohne laufende Canvas-Animation steht „FPS · Browser“ für die Bildrate des Browsers.
 - 👤 **ein Konto für alle Spiele** – oder einfach **als Gast** losspielen (abschaltbar), später ein Konto daraus machen,
 - 📱 **die Geräte-Anmeldung der Apps** – die App zeigt einen Code, man bestätigt ihn im Browser (`/link`),
 - 🌐 **die Online-Partien jedes Spiels** – Lobbys, Partien, Ranglisten des Plugins unter `/<spiel>/`,
@@ -58,16 +59,25 @@ Name des Servers, Registrierung, Gäste und eine neue Adresse (Domainwechsel) st
 
 | Spiel | Repo | Adresse | Plugin |
 |---|---|---|---|
+| Beyond the Map | Nachbarordner `../BeyondTheMap` | `/beyondthemap/` | `BeyondTheMap.Module` (Einzelspieler-Abenteuer mit zwei Welten und Spielstand im MatGame-Konto) |
+| PocketGolf | [Real-TTX/PocketGolf](https://github.com/Real-TTX/PocketGolf) | `/pocketgolf/` | `PocketGolf.Web` (3D-Minigolf, Mehrspieler und Bots) |
+| StuntEx | [Real-TTX/StuntEx](https://github.com/Real-TTX/StuntEx) | `/stuntex/` | `StuntEx.Module` |
 | BunnyWarfare | [Real-TTX/BunnyWarfare](https://github.com/Real-TTX/BunnyWarfare) | `/bunnywarfare/` | `BunnyWarfare.Module` |
 | King Bee | [Real-TTX/KingBee](https://github.com/Real-TTX/KingBee) | `/kingbee/` | `KingBee.Module` |
 | TurboToys | [Real-TTX/TurboToys](https://github.com/Real-TTX/TurboToys) | `/turbotoys/` | `TurboToys.Module` |
 | DriftKing | [Real-TTX/DriftKing](https://github.com/Real-TTX/DriftKing) | `/driftking/` | `DriftKing.Module` (eingebaut, wenn `../DriftKing` da ist) |
 | VectorWings | [Real-TTX/VectorWings](https://github.com/Real-TTX/VectorWings) | `/vectorwings/` | `VectorWings.Module` |
 
-Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebeneinander (`Development/MatGame`, `Development/BunnyWarfare`,
+Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebeneinander (`Development/MatGame`, `Development/StuntEx`, `Development/BunnyWarfare`,
 `Development/KingBee`, `Development/TurboToys`, `Development/VectorWings`), lokal genauso wie in der CI und im Docker-Build.
 
+Unter `/stuntex/` öffnet StuntEx seine Garage. Fahrzeug und Getriebe stehen für die HD-Cockpitfahrt unter `/stuntex/fahren` bereit. Über `/stuntex/editor` entwerfen Besucher eigene Rundkurse mit Rampen und speichern sie im Browser. MatGame liefert Spiel, Grafik und Fahrzeuge selbst aus.
+
 ## Entwickeln
+
+Für Beyond the Map binden die Redeploy-Skripte `../BeyondTheMap/src` automatisch ein. Bei direktem Compose-Aufruf `-f docker-compose.local.yml -f docker-compose.beyondthemap.yml` verwenden. Der Einzelspieler startet ohne Anmeldung. Mit MatGame-Konto speichert er seinen Fortschritt im Schema `beyondthemap`. Unter `/Admin/BeyondTheMap` steht die Anzahl der Spielstände pro Fortschrittsstufe.
+
+PocketGolf wird beim lokalen Build aus `../PocketGolf` eingebunden. Die Redeploy-Skripte erkennen den Ordner. Bei einem direkten Docker-Build die Compose-Dateien mit `-f docker-compose.local.yml -f docker-compose.pocketgolf.yml` kombinieren. Die Verwaltung für Räume und Spielwelten liegt unter `/Admin/PocketGolf`. Der Reverse-Proxy muss WebSockets für `/pocketgolf/hub` weiterleiten.
 
 ```powershell
 ./scripts/redeploy.ps1                 # baut MatGame mit beiden Spielen und startet den lokalen Stack
@@ -85,7 +95,8 @@ Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebenei
 Offline-Spielkern, sicherem Speicher für die Anmeldung, Selbstinstallation (pro Benutzer, ohne Administrator) und Updates aus den GitHub-Releases des Spiels.
 Jedes Spiel hat ein eigenes App-Projekt (`BunnyWarfare.App`, `KingBee.App`); dessen CI legt `<Spiel>.exe` und das Update-Manifest in die Releases
 `release-channel` (main) und `nightly-channel` (dev). In der App wählt man unter **Server** einen Master (Standard: `MatGameDefaultServer` des Spiels) oder spielt offline.
-iOS und Android folgen mit .NET MAUI (braucht den MAUI-Workload) über dieselbe Brücke.
+`ios/MatGameShell` ist die Hülle für iPhone und iPad (Swift-Paket, WKWebView) mit derselben Brücke. Offline läuft das Spiel dort in der Seite selbst
+(`LocalTransport({ game, page })`, docs/PROTOCOL.md „Offline in the page“). Die erste App darauf ist VectorWings (`VectorWings/ios`). Android folgt später.
 
 ## Lizenz
 

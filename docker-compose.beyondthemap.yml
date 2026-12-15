@@ -1,0 +1,8 @@
+# Only the module source belongs in the build. Art mockups stay outside the context.
+services:
+  web:
+    build:
+      additional_contexts:
+        beyondthemap: ../BeyondTheMap/src
+      args:
+        BEYONDTHEMAP_CONTEXT: beyondthemap

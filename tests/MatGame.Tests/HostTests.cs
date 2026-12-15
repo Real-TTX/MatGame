@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -53,6 +54,7 @@ public sealed class TestDatabase : IDisposable
 /// <summary>The whole host in memory (with the sample game) against a real PostgreSQL: discovery, sign-in, guests, tokens, device link, version check, the plugin path.</summary>
 public sealed class HostTests : IDisposable
 {
+    private const string FpsScript = "/js/game-fps.js";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     static HostTests()
@@ -166,6 +168,7 @@ public sealed class HostTests : IDisposable
         Assert.Contains("href=\"/Admin/Sample\"", page, StringComparison.Ordinal);    // the plugin's entry in the menu
         Assert.Contains("id=\"sample-admin\"", page, StringComparison.Ordinal);      // the plugin's page
         Assert.Contains("mat-field", page, StringComparison.Ordinal);                // md-field of the SDK rendered
+        Assert.DoesNotContain(FpsScript, page, StringComparison.Ordinal);
 
         var dashboard = await admin.GetStringAsync("/Admin");
         Assert.Contains("Beispielspiel", dashboard, StringComparison.Ordinal);
@@ -316,10 +319,110 @@ public sealed class HostTests : IDisposable
         }
 
         Assert.Equal(HttpStatusCode.NotFound, (await App().GetAsync("/sample/api/ping")).StatusCode);
+        using var off = await Browser().GetAsync("/sample/");
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+        Assert.Equal("text/html", off.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(FpsScript, await off.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var doc = await Browser().GetFromJsonAsync<JsonElement>("/.well-known/matgame");
         var sample = doc.GetProperty("games").EnumerateArray().Single(g => g.GetProperty("id").GetString() == "sample");
         Assert.Equal("off", sample.GetProperty("status").GetString());
         Assert.Equal("1.6", sample.GetProperty("minClient").GetString());
+    }
+
+    [Fact]
+    public async Task Game_pages_load_the_fps_script_once_including_streamed_and_compressed_html()
+    {
+        if (app is null)
+        {
+            return;
+        }
+
+        using var browser = Browser();
+        using var menu = await browser.GetAsync("/sample/", HttpCompletionOption.ResponseHeadersRead);
+        menu.EnsureSuccessStatusCode();
+        var length = menu.Content.Headers.ContentLength;
+        var bytes = await menu.Content.ReadAsByteArrayAsync();
+        Assert.Equal(bytes.LongLength, length);
+        CheckPage(System.Text.Encoding.UTF8.GetString(bytes), "Spielmenü");
+        CheckPage(await browser.GetStringAsync("/sample/index.html"), "Beispielspiel");
+        CheckPage(await browser.GetStringAsync("/sample/fahren"), "Rennstrecke");
+
+        browser.DefaultRequestHeaders.AcceptEncoding.ParseAdd("gzip");
+        using var compressed = await browser.GetAsync("/sample/");
+        Assert.Contains("gzip", compressed.Content.Headers.ContentEncoding);
+        using var gzip = new GZipStream(await compressed.Content.ReadAsStreamAsync(), CompressionMode.Decompress);
+        using var reader = new StreamReader(gzip);
+        CheckPage(await reader.ReadToEndAsync(), "Spielmenü");
+
+        static void CheckPage(string html, string original)
+        {
+            Assert.Contains(original, html, StringComparison.Ordinal);
+            Assert.Contains($"src=\"{FpsScript}", html, StringComparison.Ordinal);
+            Assert.Equal(html.IndexOf(FpsScript, StringComparison.Ordinal), html.LastIndexOf(FpsScript, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task The_fps_script_skips_redirects_apis_non_html_and_other_pages()
+    {
+        if (app is null)
+        {
+            return;
+        }
+
+        using var browser = Browser();
+        using var redirect = await browser.GetAsync("/sample");
+        Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
+        Assert.Empty(await redirect.Content.ReadAsStringAsync());
+        Assert.Equal("OK", await browser.GetStringAsync("/sample/status"));
+        Assert.Equal("<p>Vorschau</p>", await browser.GetStringAsync("/sample/api/preview"));
+        Assert.DoesNotContain(FpsScript, await browser.GetStringAsync("/About"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Beyond_the_Map_saves_belong_to_one_account_and_reject_stale_changes()
+    {
+        if (app is null || app.Services.GetRequiredService<GameHost>().Find("beyondthemap") is null) return;
+
+        const string endpoint = "/beyondthemap/api/save";
+        using var visitor = Browser();
+        Assert.Contains("href=\"/beyondthemap/\"", await visitor.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, (await visitor.GetAsync("/beyondthemap")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(endpoint)).StatusCode);
+
+        using var admin = await SignedInBrowserAsync("chef", register: true);
+        using var player = await SignedInBrowserAsync("jules", register: true);
+        var empty = await player.GetFromJsonAsync<JsonElement>(endpoint);
+        Assert.Equal(0, empty.GetProperty("revision").GetInt64());
+        Assert.Equal(JsonValueKind.Null, empty.GetProperty("state").ValueKind);
+
+        var save = new { state = new { place = "Mühlendorf" }, rings = 1, won = false, revision = 0 };
+        player.DefaultRequestHeaders.Remove("RequestVerificationToken");
+        Assert.Equal(HttpStatusCode.BadRequest, (await player.PutAsJsonAsync(endpoint, save)).StatusCode);
+        await WithAntiforgeryAsync(player);
+        Assert.Equal(HttpStatusCode.BadRequest, (await player.PutAsJsonAsync(endpoint, save with { won = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await player.PutAsJsonAsync(endpoint, save with { rings = 4 })).StatusCode);
+        var first = await player.PutAsJsonAsync(endpoint, save);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(1, (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt64());
+        Assert.Equal(HttpStatusCode.Conflict, (await player.PutAsJsonAsync(endpoint, save)).StatusCode);
+        var next = save with { revision = 1, rings = 3, won = true };
+        Assert.Equal(HttpStatusCode.OK, (await player.PutAsJsonAsync(endpoint, next)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await player.PutAsJsonAsync(endpoint, next)).StatusCode);
+        var loaded = await player.GetFromJsonAsync<JsonElement>(endpoint);
+        Assert.Equal(2, loaded.GetProperty("revision").GetInt64());
+        Assert.Equal("Mühlendorf", loaded.GetProperty("state").GetProperty("place").GetString());
+        var other = await admin.GetFromJsonAsync<JsonElement>(endpoint);
+        Assert.NotEqual(empty.GetProperty("accountId").GetInt64(), other.GetProperty("accountId").GetInt64());
+        Assert.Equal(JsonValueKind.Null, other.GetProperty("state").ValueKind);
+        Assert.Contains("Den Kartografen besiegt", await player.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Contains("Spielfortschritt", await admin.GetStringAsync("/Admin/BeyondTheMap"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, (await player.GetAsync("/Admin/BeyondTheMap")).StatusCode);
+
+        var session = await player.GetFromJsonAsync<JsonElement>("/api/matgame/session");
+        await app.Services.GetRequiredService<GameHost>().AccountDeletedAsync(
+            app.Services, session.GetProperty("account").GetProperty("id").GetInt64());
+        Assert.Equal(empty.GetRawText(), (await player.GetFromJsonAsync<JsonElement>(endpoint)).GetRawText());
     }
 
     [Fact]
@@ -333,6 +436,8 @@ public sealed class HostTests : IDisposable
         var portal = await Browser().GetStringAsync("/");
         Assert.Contains("Beispielspiel", portal, StringComparison.Ordinal);
         Assert.Contains("href=\"/sample/\"", portal, StringComparison.Ordinal);
+        Assert.Contains("data-mg-fps-toggle", portal, StringComparison.Ordinal);
+        Assert.Contains(FpsScript, portal, StringComparison.Ordinal);
 
         var definition = await Browser().GetFromJsonAsync<JsonElement>("/api");
         Assert.Equal("matgame", definition.GetProperty("app").GetProperty("id").GetString());

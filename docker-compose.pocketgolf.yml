@@ -1,0 +1,8 @@
+# With a sibling checkout, scripts/redeploy adds the PocketGolf build context.
+services:
+  web:
+    build:
+      additional_contexts:
+        pocketgolf: ../PocketGolf
+      args:
+        POCKETGOLF_CONTEXT: pocketgolf
