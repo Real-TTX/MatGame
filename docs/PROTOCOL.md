@@ -92,7 +92,7 @@ Windows: `window.chrome.webview.postMessage(object)` / the `message` event (WebV
 
 | target.method | args | result |
 |---|---|---|
-| `app.info` | – | `{ platform, game, version, defaultServer, channel, local? }` – `local: 'page'` = no offline side in the shell (iOS) |
+| `app.info` | – | `{ platform, game, version, defaultServer, channel, local?, fixedServer? }` – `local: 'page'` = no offline side in the shell (iOS); `fixedServer: true` = the app plays only against `defaultServer`: the game shows no server choice and signs in as a guest by itself (VectorWings iOS) |
 | `app.openBrowser` | url | – |
 | `app.fullscreen` | on (bool) | – |
 | `app.quit` | – | – |
@@ -123,5 +123,5 @@ Answers and events travel as JSON, as through a bridge. The shapes stay those of
 `ios/MatGameShell` (Swift package, iOS 17): `MatGameView(options:)` fills the screen with a WKWebView that serves the app's `Web/<game>/` folder at
 `matgame://<game>/<game>/` (a secure context; a path without extension is the game's page), speaks this bridge, keeps `storage` in
 Application Support/MatGame/<game>/storage.json and `secure` in the Keychain (service `MatGame.<game>`), opens `app.openBrowser` in Safari inside the app and other
-addresses in Safari. The master sees `<game>/<version>-<build> (ios)`, debug builds `local-<build>`. A game app references the package by path
+addresses in Safari. Info.plist `MatGameDefaultServer` / `MatGameFixedServer` set the master; debug builds take `MATGAME_SERVER` (UI tests: `https://offline.invalid` = offline). The master sees `<game>/<version>-<build> (ios)`, debug builds `local-<build>`. A game app references the package by path
 (`../../MatGame/ios/MatGameShell`, VectorWings `ios/project.yml`).

@@ -89,7 +89,22 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(info["game"] as? String, "demo")
         XCTAssertEqual(info["defaultServer"] as? String, "https://games.example.net")
         XCTAssertEqual(info["local"] as? String, "page")
+        XCTAssertEqual(info["fixedServer"] as? Bool, false)
         XCTAssertNotNil(info["version"] as? String)
+    }
+
+    func testAFixedServerNeedsADefaultServer() {
+        var options = ShellOptions(gameId: "demo", title: "Demo", defaultServer: "https://games.example.net", fixedServer: true, bundle: Bundle(for: Self.self))
+        options.dataDirectory = directory
+        let fixed = Bridge(options: options, storage: ShellStorage(directory: directory, secrets: secrets),
+                           post: { [unowned self] text in self.replies.append(try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]) },
+                           openBrowser: { _ in })
+        XCTAssertEqual((call(fixed, "app", "info")["result"] as! [String: Any])["fixedServer"] as? Bool, true)
+        options.defaultServer = nil
+        let none = Bridge(options: options, storage: ShellStorage(directory: directory, secrets: secrets),
+                          post: { [unowned self] text in self.replies.append(try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]) },
+                          openBrowser: { _ in })
+        XCTAssertEqual((call(none, "app", "info")["result"] as! [String: Any])["fixedServer"] as? Bool, false)
     }
 
     func testStorageSurvivesANewBridgeAndSecretsGoToTheSecretStore() {

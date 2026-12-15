@@ -9,6 +9,8 @@ public struct ShellOptions {
     public var title: String
     /// The master the app plays against at first start (`https://games.rltx.de`); nil = offline until the player adds one.
     public var defaultServer: String?
+    /// True: the app plays only against `defaultServer` (Info.plist `MatGameFixedServer`): the game shows no server choice and signs in by itself.
+    public var fixedServer: Bool
     /// The folder that contains `<game>/` with the web files (the app's `Web` folder).
     public var webRoot: URL
     /// The page of the game below `/<game>/`.
@@ -22,13 +24,19 @@ public struct ShellOptions {
     /// Where storage.json lives (Application Support/MatGame/<game>).
     public var dataDirectory: URL
 
-    /// The options of a game app: the default server from Info.plist (`MatGameDefaultServer`) unless given, the web files from the bundle's `Web` folder.
-    public init(gameId: String, title: String, defaultServer: String? = nil, background: UIColor = .black, startPage: String = "index.html",
+    /// The options of a game app: the default server and whether it is fixed from Info.plist (`MatGameDefaultServer`, `MatGameFixedServer`) unless given,
+    /// the web files from the bundle's `Web` folder.
+    public init(gameId: String, title: String, defaultServer: String? = nil, fixedServer: Bool? = nil, background: UIColor = .black, startPage: String = "index.html",
                 bundle: Bundle = .main) {
         self.gameId = gameId
         self.title = title
-        let configured = defaultServer ?? (bundle.object(forInfoDictionaryKey: "MatGameDefaultServer") as? String)
+        var configured = defaultServer ?? (bundle.object(forInfoDictionaryKey: "MatGameDefaultServer") as? String)
+        #if DEBUG
+        // the UI tests choose the master (MATGAME_SERVER=https://offline.invalid plays offline)
+        if let server = ProcessInfo.processInfo.environment["MATGAME_SERVER"], !server.isEmpty { configured = server }
+        #endif
         self.defaultServer = configured?.isEmpty == false ? configured : nil
+        self.fixedServer = fixedServer ?? (bundle.object(forInfoDictionaryKey: "MatGameFixedServer") as? Bool ?? false)
         self.webRoot = bundle.resourceURL!.appendingPathComponent("Web", isDirectory: true)
         self.startPage = startPage
         self.background = background
