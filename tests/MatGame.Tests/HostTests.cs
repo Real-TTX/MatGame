@@ -380,6 +380,52 @@ public sealed class HostTests : IDisposable
     }
 
     [Fact]
+    public async Task Beyond_the_Map_saves_belong_to_one_account_and_reject_stale_changes()
+    {
+        if (app is null || app.Services.GetRequiredService<GameHost>().Find("beyondthemap") is null) return;
+
+        const string endpoint = "/beyondthemap/api/save";
+        using var visitor = Browser();
+        Assert.Contains("href=\"/beyondthemap/\"", await visitor.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, (await visitor.GetAsync("/beyondthemap")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(endpoint)).StatusCode);
+
+        using var admin = await SignedInBrowserAsync("chef", register: true);
+        using var player = await SignedInBrowserAsync("jules", register: true);
+        var empty = await player.GetFromJsonAsync<JsonElement>(endpoint);
+        Assert.Equal(0, empty.GetProperty("revision").GetInt64());
+        Assert.Equal(JsonValueKind.Null, empty.GetProperty("state").ValueKind);
+
+        var save = new { state = new { place = "Mühlendorf" }, rings = 1, won = false, revision = 0 };
+        player.DefaultRequestHeaders.Remove("RequestVerificationToken");
+        Assert.Equal(HttpStatusCode.BadRequest, (await player.PutAsJsonAsync(endpoint, save)).StatusCode);
+        await WithAntiforgeryAsync(player);
+        Assert.Equal(HttpStatusCode.BadRequest, (await player.PutAsJsonAsync(endpoint, save with { won = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await player.PutAsJsonAsync(endpoint, save with { rings = 4 })).StatusCode);
+        var first = await player.PutAsJsonAsync(endpoint, save);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(1, (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt64());
+        Assert.Equal(HttpStatusCode.Conflict, (await player.PutAsJsonAsync(endpoint, save)).StatusCode);
+        var next = save with { revision = 1, rings = 3, won = true };
+        Assert.Equal(HttpStatusCode.OK, (await player.PutAsJsonAsync(endpoint, next)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await player.PutAsJsonAsync(endpoint, next)).StatusCode);
+        var loaded = await player.GetFromJsonAsync<JsonElement>(endpoint);
+        Assert.Equal(2, loaded.GetProperty("revision").GetInt64());
+        Assert.Equal("Mühlendorf", loaded.GetProperty("state").GetProperty("place").GetString());
+        var other = await admin.GetFromJsonAsync<JsonElement>(endpoint);
+        Assert.NotEqual(empty.GetProperty("accountId").GetInt64(), other.GetProperty("accountId").GetInt64());
+        Assert.Equal(JsonValueKind.Null, other.GetProperty("state").ValueKind);
+        Assert.Contains("Den Kartografen besiegt", await player.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Contains("Spielfortschritt", await admin.GetStringAsync("/Admin/BeyondTheMap"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, (await player.GetAsync("/Admin/BeyondTheMap")).StatusCode);
+
+        var session = await player.GetFromJsonAsync<JsonElement>("/api/matgame/session");
+        await app.Services.GetRequiredService<GameHost>().AccountDeletedAsync(
+            app.Services, session.GetProperty("account").GetProperty("id").GetInt64());
+        Assert.Equal(empty.GetRawText(), (await player.GetFromJsonAsync<JsonElement>(endpoint)).GetRawText());
+    }
+
+    [Fact]
     public async Task The_portal_and_the_platform_contract_answer()
     {
         if (app is null)

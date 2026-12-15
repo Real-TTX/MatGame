@@ -59,6 +59,7 @@ Name des Servers, Registrierung, Gäste und eine neue Adresse (Domainwechsel) st
 
 | Spiel | Repo | Adresse | Plugin |
 |---|---|---|---|
+| Beyond the Map | Nachbarordner `../BeyondTheMap` | `/beyondthemap/` | `BeyondTheMap.Module` (Einzelspieler-Abenteuer mit zwei Welten und Spielstand im MatGame-Konto) |
 | PocketGolf | [Real-TTX/PocketGolf](https://github.com/Real-TTX/PocketGolf) | `/pocketgolf/` | `PocketGolf.Web` (3D-Minigolf, Mehrspieler und Bots) |
 | StuntEx | [Real-TTX/StuntEx](https://github.com/Real-TTX/StuntEx) | `/stuntex/` | `StuntEx.Module` |
 | BunnyWarfare | [Real-TTX/BunnyWarfare](https://github.com/Real-TTX/BunnyWarfare) | `/bunnywarfare/` | `BunnyWarfare.Module` |
@@ -73,6 +74,8 @@ Die Spiele werden **aus den Nachbar-Repos** eingebaut: Alle Repos liegen nebenei
 Unter `/stuntex/` öffnet StuntEx seine Garage. Fahrzeug und Getriebe stehen für die HD-Cockpitfahrt unter `/stuntex/fahren` bereit. Über `/stuntex/editor` entwerfen Besucher eigene Rundkurse mit Rampen und speichern sie im Browser. MatGame liefert Spiel, Grafik und Fahrzeuge selbst aus.
 
 ## Entwickeln
+
+Für Beyond the Map binden die Redeploy-Skripte `../BeyondTheMap/src` automatisch ein. Bei direktem Compose-Aufruf `-f docker-compose.local.yml -f docker-compose.beyondthemap.yml` verwenden. Der Einzelspieler startet ohne Anmeldung. Mit MatGame-Konto speichert er seinen Fortschritt im Schema `beyondthemap`. Unter `/Admin/BeyondTheMap` steht die Anzahl der Spielstände pro Fortschrittsstufe.
 
 PocketGolf wird beim lokalen Build aus `../PocketGolf` eingebunden. Die Redeploy-Skripte erkennen den Ordner. Bei einem direkten Docker-Build die Compose-Dateien mit `-f docker-compose.local.yml -f docker-compose.pocketgolf.yml` kombinieren. Die Verwaltung für Räume und Spielwelten liegt unter `/Admin/PocketGolf`. Der Reverse-Proxy muss WebSockets für `/pocketgolf/hub` weiterleiten.
 

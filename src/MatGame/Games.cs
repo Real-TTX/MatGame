@@ -14,6 +14,9 @@ public static class Games
 
     public static IEnumerable<IGameModule> All()
     {
+#if GAME_BEYONDTHEMAP
+        yield return new BeyondTheMap.Module.BeyondTheMapModule();
+#endif
 #if GAME_POCKETGOLF
         yield return new PocketGolf.Web.PocketGolfModule();
 #endif
