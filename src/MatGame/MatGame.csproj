@@ -11,6 +11,8 @@
   -->
   <PropertyGroup>
     <MatGameGames Condition="'$(MatGameGames)' == ''">all</MatGameGames>
+    <GameBeyondTheMap Condition="('$(MatGameGames)' == 'all' And Exists('../../../BeyondTheMap/src/BeyondTheMap.Module/BeyondTheMap.Module.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';beyondthemap;'))">true</GameBeyondTheMap>
+    <DefineConstants Condition="'$(GameBeyondTheMap)' == 'true'">$(DefineConstants);GAME_BEYONDTHEMAP</DefineConstants>
     <GamePocketGolf Condition="('$(MatGameGames)' == 'all' And Exists('../../../PocketGolf/src/PocketGolf.Web/PocketGolf.Web.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';pocketgolf;'))">true</GamePocketGolf>
     <DefineConstants Condition="'$(GamePocketGolf)' == 'true'">$(DefineConstants);GAME_POCKETGOLF</DefineConstants>
     <GameStuntEx Condition="('$(MatGameGames)' == 'all' And Exists('../../../StuntEx/src/StuntEx.Module/StuntEx.Module.csproj')) Or $([System.String]::Copy(';$(MatGameGames);').Contains(';stuntex;'))">true</GameStuntEx>
@@ -31,6 +33,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatGame.Sdk\MatGame.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(GameBeyondTheMap)' == 'true'">
+    <ProjectReference Include="../../../BeyondTheMap/src/BeyondTheMap.Module/BeyondTheMap.Module.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(GamePocketGolf)' == 'true'">

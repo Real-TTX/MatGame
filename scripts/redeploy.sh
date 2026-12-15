@@ -13,6 +13,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 set -- -f docker-compose.local.yml
+if [ -f ../BeyondTheMap/src/BeyondTheMap.Module/BeyondTheMap.Module.csproj ]; then
+  set -- "$@" -f docker-compose.beyondthemap.yml
+fi
 if [ -f ../PocketGolf/src/PocketGolf.Web/PocketGolf.Web.csproj ]; then
   set -- "$@" -f docker-compose.pocketgolf.yml
 fi
