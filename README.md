@@ -95,7 +95,8 @@ PocketGolf wird beim lokalen Build aus `../PocketGolf` eingebunden. Die Redeploy
 Offline-Spielkern, sicherem Speicher für die Anmeldung, Selbstinstallation (pro Benutzer, ohne Administrator) und Updates aus den GitHub-Releases des Spiels.
 Jedes Spiel hat ein eigenes App-Projekt (`BunnyWarfare.App`, `KingBee.App`); dessen CI legt `<Spiel>.exe` und das Update-Manifest in die Releases
 `release-channel` (main) und `nightly-channel` (dev). In der App wählt man unter **Server** einen Master (Standard: `MatGameDefaultServer` des Spiels) oder spielt offline.
-iOS und Android folgen mit .NET MAUI (braucht den MAUI-Workload) über dieselbe Brücke.
+`ios/MatGameShell` ist die Hülle für iPhone und iPad (Swift-Paket, WKWebView) mit derselben Brücke. Offline läuft das Spiel dort in der Seite selbst
+(`LocalTransport({ game, page })`, docs/PROTOCOL.md „Offline in the page“). Die erste App darauf ist VectorWings (`VectorWings/ios`). Android folgt später.
 
 ## Lizenz
 

@@ -1,0 +1,61 @@
+import Foundation
+import UIKit
+
+/// What a game app tells the shell (the counterpart of ShellOptions in MatGame.Shell).
+public struct ShellOptions {
+    /// The game id (`vectorwings`): the path of its web files (`/<game>/`) and the name of its storage.
+    public var gameId: String
+    /// The name of the game.
+    public var title: String
+    /// The master the app plays against at first start (`https://games.rltx.de`); nil = offline until the player adds one.
+    public var defaultServer: String?
+    /// The folder that contains `<game>/` with the web files (the app's `Web` folder).
+    public var webRoot: URL
+    /// The page of the game below `/<game>/`.
+    public var startPage: String
+    /// The colour behind the page while it loads.
+    public var background: UIColor
+    /// The version the master sees (`0.3.0-20261215.1302`; `local-…` in debug builds, never held back by a minimum client).
+    public var version: String
+    /// `release` or `local`.
+    public var channel: String
+    /// Where storage.json lives (Application Support/MatGame/<game>).
+    public var dataDirectory: URL
+
+    /// The options of a game app: the default server from Info.plist (`MatGameDefaultServer`) unless given, the web files from the bundle's `Web` folder.
+    public init(gameId: String, title: String, defaultServer: String? = nil, background: UIColor = .black, startPage: String = "index.html",
+                bundle: Bundle = .main) {
+        self.gameId = gameId
+        self.title = title
+        let configured = defaultServer ?? (bundle.object(forInfoDictionaryKey: "MatGameDefaultServer") as? String)
+        self.defaultServer = configured?.isEmpty == false ? configured : nil
+        self.webRoot = bundle.resourceURL!.appendingPathComponent("Web", isDirectory: true)
+        self.startPage = startPage
+        self.background = background
+        let short = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+        let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        #if DEBUG
+        self.version = "local-\(build)"
+        self.channel = "local"
+        #else
+        self.version = "\(short)-\(build)"
+        self.channel = "release"
+        #endif
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        self.dataDirectory = support.appendingPathComponent("MatGame", isDirectory: true).appendingPathComponent(gameId, isDirectory: true)
+    }
+
+    /// The page the shell opens: `matgame://<game>/<game>/` (debug builds: `MATGAME_QUERY=preview=1&mission=0` adds a query, as for the previews in the browser).
+    public var startURL: URL {
+        var text = "\(GameScheme.name)://\(gameId)/\(gameId)/"
+        #if DEBUG
+        if let query = ProcessInfo.processInfo.environment["MATGAME_QUERY"], !query.isEmpty { text += "?" + query }
+        #endif
+        return URL(string: text)!
+    }
+
+    /// The origin of the page (`matgame://<game>`).
+    public var origin: String {
+        "\(GameScheme.name)://\(gameId)"
+    }
+}

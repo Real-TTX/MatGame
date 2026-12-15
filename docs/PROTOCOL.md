@@ -88,17 +88,40 @@ extra admin CSS through the section `Head`. Static files: `StaticWebAssetBasePat
 ## Bridge (app shell ↔ browser part)
 
 Page → shell: `{ id, target, method, args }`; shell → page: `{ id, ok: true, result }` or `{ id, ok: false, error, status, body }`; events `{ event, name, args }`.
-Windows: `window.chrome.webview.postMessage(object)` / the `message` event (WebView2). Mobile (MAUI): `window.MatGameBridge.postMessage(json)` / the `matgame-bridge` event.
+Windows: `window.chrome.webview.postMessage(object)` / the `message` event (WebView2). iOS (`ios/MatGameShell`, WKWebView): `window.MatGameBridge.postMessage(json)` / the `matgame-bridge` event (detail = the JSON text).
 
 | target.method | args | result |
 |---|---|---|
-| `app.info` | – | `{ platform, game, version, defaultServer }` |
+| `app.info` | – | `{ platform, game, version, defaultServer, channel, local? }` – `local: 'page'` = no offline side in the shell (iOS) |
 | `app.openBrowser` | url | – |
 | `app.fullscreen` | on (bool) | – |
 | `app.quit` | – | – |
 | `storage.get` / `.set` / `.remove` | key[, json text] | json text or null |
-| `secure.get` / `.set` / `.remove` | key[, value] | value or null (DPAPI on Windows) |
+| `secure.get` / `.set` / `.remove` | key[, value] | value or null (DPAPI on Windows, the Keychain on iOS) |
 | `local.start` | game | – (starts the game's `ILocalGame`) |
 | `local.request` | method, path, body | `{ status, body }` (the game API offline) |
 | `local.invoke` | method, args[] | the result of the hub method |
 | event `local` | name, args | a hub message of the offline game (`{ event: 'local', name: 'Turn', args: [ … ] }`) |
+
+### Offline in the page (iOS)
+
+The iOS shell is Swift: it cannot run a game's `ILocalGame` (C#). It answers `local.*` with 501 and says `local: 'page'` in `app.info`. A game that plays offline
+brings the same thing in JavaScript and hands it to the transport: `new LocalTransport({ game, page: () => new MyPageLocal() })`. The SDK (`sdk/js/local.js`) runs it
+when the shell says `local: 'page'`, and the C# side everywhere else. A page local game has the shapes of `ILocalGame`:
+
+| member | does |
+|---|---|
+| `start(host)` | once; `host = { game, playerName, data: { load(fallback), save(value) }, emit(name, ...args), log(text) }` – `data` is the shell's storage key `local.<game>` |
+| `request(method, path, body)` | the game API offline → `{ status, body }` (400+ with `{ error }`) |
+| `invoke(method, args)` | a hub method offline → its result; a thrown Error refuses with its message |
+| `dispose()` | optional |
+
+Answers and events travel as JSON, as through a bridge. The shapes stay those of the online hub (VectorWings: `src/client/net/local.js`, the twin of `VectorWingsLocal`).
+
+### The iOS shell
+
+`ios/MatGameShell` (Swift package, iOS 17): `MatGameView(options:)` fills the screen with a WKWebView that serves the app's `Web/<game>/` folder at
+`matgame://<game>/<game>/` (a secure context; a path without extension is the game's page), speaks this bridge, keeps `storage` in
+Application Support/MatGame/<game>/storage.json and `secure` in the Keychain (service `MatGame.<game>`), opens `app.openBrowser` in Safari inside the app and other
+addresses in Safari. The master sees `<game>/<version>-<build> (ios)`, debug builds `local-<build>`. A game app references the package by path
+(`../../MatGame/ios/MatGameShell`, VectorWings `ios/project.yml`).

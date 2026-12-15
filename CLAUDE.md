@@ -35,7 +35,9 @@ Accent violet `#6d28d9` (not yet in MatDesign's `AppRegistry.cs`: add it there).
 - The app shell (`src/MatGame.Shell`, Windows): test it in a real game app (BunnyWarfare.App / KingBee.App): start the exe with
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and `MATGAME_NO_UPDATES=1`, then drive the page with Playwright's `chromium.connectOverCDP`.
   Local builds (`local-…`) never offer to install or update; `MATGAME_WEBROOT=<folder containing <game>/>` serves the web files from disk, `MATGAME_DEVTOOLS=1` the dev tools,
-  `MATGAME_PORTABLE=1` skips the install question. MAUI (iOS/Android, later) needs the MAUI workload (administrator rights): it will speak the same bridge.
+  `MATGAME_PORTABLE=1` skips the install question.
+- The iOS shell (`ios/MatGameShell`, Swift package): test it in a game app on the Mac mini (VectorWings: `ios/scripts/mac.sh test` runs its unit tests and the
+  app's UI tests in the simulator). Offline it has no C# side: a game brings a page local game (`sdk/js/local.js`, docs/PROTOCOL.md "Offline in the page"). Android: later.
 
 ## Rules (from the owner's guidelines — keep them)
 
@@ -61,7 +63,9 @@ src/MatGame.Shell       the Windows app shell (WinForms + WebView2): ShellApp.Ru
                         https://<game>.matgame.invalid/<game>/, SPA fallback, external links → browser, F11), Bridge (app/storage/secure/local, docs/PROTOCOL.md "Bridge"),
                         ShellStorage (storage.json + DPAPI secure.json in %APPDATA%MatGame<game>), Installer (per user, Start menu, uninstall entry, --install/--update/--uninstall/--quiet),
                         Updater (<game>-update.json in the release-channel / nightly-channel release, SHA-256), MatGame.Shell.targets (import it in every app project)
-sdk/js                  the JS SDK for the browser part of a game (host/bridge, servers, session, transport, version, status); copied into the games with tools/sdk-copy.js
+ios/MatGameShell        the iOS app shell (Swift package, WKWebView): MatGameView, GameViewController (matgame://<game>/<game>/, Safari for the rest), Bridge, ShellStorage
+                        (storage.json + Keychain), WebFiles (scheme handler, SPA fallback), ShellOptions (Info.plist MatGameDefaultServer); MATGAME_QUERY/MATGAME_RESET in debug builds
+sdk/js                  the JS SDK for the browser part of a game (host/bridge, servers, session, transport, local = the offline game in the page, version, status); copied into the games with tools/sdk-copy.js
 src/MatGame             the host
   Program.cs            database, data protection, MatPlatform, auth (cookie + device token + MatIdentity), CORS, rate limits, games, pipeline
   Games.cs              the compiled-in games (#if GAME_<ID> from MatGame.csproj / MatGameGames) + Games.Extra for tests

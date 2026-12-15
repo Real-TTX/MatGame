@@ -192,7 +192,7 @@ Jedes Spiel zeichnet die Oberfläche in seinem eigenen Stil. Pflicht im Menü: *
 
 ## 8. Die App-Hülle: .NET MAUI (Windows zuerst mit WebView2)
 
-**Umsetzung:** Der MAUI-Workload braucht Administratorrechte zum Installieren. Die Windows-App startet deshalb mit dem vorgesehenen Ausweichweg (eine schlanke Hülle mit WebView2) und **derselben Brücke** (docs/PROTOCOL.md „Bridge“). MAUI kommt für iOS und Android dazu, sobald der Workload installiert ist (`dotnet workload install maui` als Administrator); der Spielkern (`MatGame.Local.ILocalGame`) bleibt derselbe.
+**Umsetzung:** Der MAUI-Workload braucht Administratorrechte zum Installieren. Die Windows-App startet deshalb mit dem vorgesehenen Ausweichweg (eine schlanke Hülle mit WebView2) und **derselben Brücke** (docs/PROTOCOL.md „Bridge“). **iOS (Dezember 2026):** statt MAUI eine Swift-Hülle (`ios/MatGameShell`, WKWebView) wie die anderen iOS-Apps; sie spricht dieselbe Brücke. C# läuft dort nicht, darum bringt ein Spiel für offline eine JS-Fassung seines Spielkerns mit (`LocalTransport({ game, page })`, docs/PROTOCOL.md „Offline in the page“). Android ist offen.
 
 | Möglichkeit | C# auf dem Gerät (BunnyWarfare offline) | Windows | iOS / Android | Bewertung |
 |---|---|---|---|---|

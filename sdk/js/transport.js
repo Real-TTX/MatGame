@@ -8,6 +8,7 @@
 import { host } from './host.js';
 import { ApiError } from './session.js';
 import { versionQuery } from './version.js';
+import { startPageLocal } from './local.js';
 
 export class OnlineTransport {
     /**
@@ -89,30 +90,55 @@ export class OnlineTransport {
     }
 }
 
-/** The offline game inside the app shell (MatGame.Local.ILocalGame on the C# side). */
+/**
+ * The offline game: inside the app shell (MatGame.Local.ILocalGame on the C# side), or inside the page when the shell has none (app.info `local: 'page'`,
+ * the iOS shell) and the game brings one: `new LocalTransport({ game, page: () => new MyPageLocal() })` (local.js).
+ */
 export class LocalTransport {
-    constructor({ game }) {
+    constructor({ game, page = null }) {
         this.mode = 'offline';
         this.game = game;
+        this.page = page;
+        this.local = null;
         this.started = false;
+        this.starting = null;
         this.handlers = new Map();
         this.closeHandlers = [];
-        this.unsubscribe = host.on('local', (name, ...args) => {
-            for (const fn of this.handlers.get(name) ?? []) fn(...args);
-        });
+        this.unsubscribe = host.on('local', (name, ...args) => this.dispatch(name, args));
+    }
+
+    dispatch(name, args) {
+        for (const fn of this.handlers.get(name) ?? []) fn(...args);
     }
 
     async request(method, path, body) {
         await this.ensure();
-        const answer = await host.call('local', 'request', method, path, body ?? null);
+        const answer = this.local
+            ? await this.local.request(method, path, body ?? null)
+            : await host.call('local', 'request', method, path, body ?? null);
         if (answer.status >= 400) throw new ApiError(answer.body?.error ?? `Fehler ${answer.status}`, answer.status, answer.body);
         return answer.body;
     }
 
     async ensure() {
         if (this.started) return;
-        await host.call('local', 'start', this.game);
+        this.starting ??= this.begin();
+        try {
+            await this.starting;
+        } catch (error) {
+            this.starting = null;
+            throw error;
+        }
         this.started = true;
+    }
+
+    async begin() {
+        const info = await host.info();
+        if (this.page && (info.local === 'page' || !host.isApp)) {
+            this.local = await startPageLocal(this.game, this.page, (name, ...args) => this.dispatch(name, args));
+            return;
+        }
+        await host.call('local', 'start', this.game);
     }
 
     async start() {
@@ -133,7 +159,7 @@ export class LocalTransport {
 
     async invoke(method, ...args) {
         await this.ensure();
-        return host.call('local', 'invoke', method, args);
+        return this.local ? this.local.invoke(method, args) : host.call('local', 'invoke', method, args);
     }
 
     send(method, ...args) {

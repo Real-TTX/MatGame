@@ -1,7 +1,7 @@
 // MatGame SDK · host.js – where does the game run, and the bridge to the app shell.
 //   web     : served by a MatGame master (the browser); the master is the page's own origin
 //   desktop : inside MatGame.Shell on Windows (WebView2: window.chrome.webview)
-//   mobile  : inside the MAUI shell (later: window.MatGameBridge with the same messages)
+//   mobile  : inside the iOS shell (ios/MatGameShell, WKWebView: window.MatGameBridge with the same messages; app.info says `local: 'page'`)
 // Bridge messages (docs/PROTOCOL.md "Bridge"): page → shell { id, target, method, args }; shell → page { id, ok, result | error } or { event, name, args }.
 
 const pending = new Map();
