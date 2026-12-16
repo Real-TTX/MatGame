@@ -48,6 +48,12 @@ public sealed class Account : SoftDeleteEntity
     /// <summary>The <c>sub</c> of MatIdentity when the account is linked (null = local only).</summary>
     public string? IdentitySubject { get; set; }
 
+    /// <summary>The id of the MatCloud account the player signs in with (MatCloud's AccountInfo.UserId; null = not connected).</summary>
+    public long? CloudUserId { get; set; }
+
+    /// <summary>The user name of that MatCloud account when it was last used (shown in the profile; the id is what counts).</summary>
+    public string? CloudUserName { get; set; }
+
     public DateTime? LastLoginDate { get; set; }
 }
 

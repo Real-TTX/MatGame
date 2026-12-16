@@ -112,6 +112,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 builder.Services.AddSingleton<IGameAccounts, HostGameAccounts>();
 builder.Services.AddSingleton<Assets>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(CloudSignIn.HttpClientName, CloudSignIn.Configure);
+builder.Services.AddSingleton<CloudSignIn>();
 builder.Services.AddHostedService<Housekeeping>();
 
 // ---- the games (plugins): their services now, their routes below ----

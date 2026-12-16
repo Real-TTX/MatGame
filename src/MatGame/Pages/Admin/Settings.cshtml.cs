@@ -18,20 +18,25 @@ public sealed class SettingsModel(AppDbContext db) : HostPageModel(db)
     [BindProperty]
     public string? MovedTo { get; set; }
 
+    [BindProperty]
+    public string? MatCloud { get; set; }
+
     /// <summary>The tab shown first: the one with an error, else General.</summary>
-    public string Tab => ModelState.TryGetValue(nameof(MovedTo), out var e) && e.Errors.Count > 0 ? "address" : "general";
+    public string Tab => HasError(nameof(MovedTo)) ? "address" : HasError(nameof(MatCloud)) ? "matcloud" : "general";
+
+    private bool HasError(string field) => ModelState.TryGetValue(field, out var e) && e.Errors.Count > 0;
 
     public async Task OnGetAsync()
     {
         Guard.Admin(Me);
         var s = await SettingLogic.GetAsync(Db);
-        (Name, RegistrationOpen, GuestsAllowed, MovedTo) = (s.Name, s.RegistrationOpen, s.GuestsAllowed, s.MovedTo);
+        (Name, RegistrationOpen, GuestsAllowed, MovedTo, MatCloud) = (s.Name, s.RegistrationOpen, s.GuestsAllowed, s.MovedTo, s.MatCloud);
     }
 
     public async Task<IActionResult> OnPostAsync()
         => await TryAsync(async () =>
         {
-            await SettingLogic.SaveAsync(Db, Me, new ServerSettings(Name, RegistrationOpen, GuestsAllowed, MovedTo));
+            await SettingLogic.SaveAsync(Db, Me, new ServerSettings(Name, RegistrationOpen, GuestsAllowed, MovedTo, MatCloud));
             Flash("Gespeichert.");
             return RedirectToPage();
         });

@@ -146,7 +146,7 @@
 </main>
 
 <div class="mg-overlay" id="mg-overlay-auth" data-overlay="auth" hidden="@(Model.OpenPanel is null or "profile")">
-    <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, Model.Settings.GuestsAllowed, Model.FirstRun, Model.IdentityEnabled, Model.ReturnUrl, tab, !Model.FirstRun))" />
+    <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, Model.Settings.GuestsAllowed, Model.FirstRun, Model.IdentityEnabled, Model.ReturnUrl, tab, !Model.FirstRun, Model.Settings.MatCloud is not null))" />
 </div>
 
 @if (a is not null)
@@ -184,6 +184,11 @@
             {
                 <h3 class="mg-sub">Konto daraus machen</h3>
                 <p class="mg-note">Dann kannst du dich überall anmelden und landest in der Rangliste. Dein Fortschritt bleibt.</p>
+                if (Model.Settings.MatCloud is not null)
+                {
+                    <partial name="_CloudButton" model="@("Mit MatCloud-Konto weiterspielen")" />
+                    <p class="mg-or"><span>oder ein Konto nur für die Spiele</span></p>
+                }
                 <form class="mg-form" data-api="/api/matgame/account/upgrade">
                     <input type="hidden" name="displayName" value="@a.DisplayName" />
                     <label class="mg-field"><span>Anmeldename</span><input name="loginName" required maxlength="40" autocomplete="username" /></label>
@@ -194,12 +199,43 @@
             }
             else
             {
-                <h3 class="mg-sub">Passwort ändern</h3>
-                <form class="mg-form" data-api="/api/matgame/account/password" data-done="Passwort geändert.">
-                    <label class="mg-field"><span>Bisheriges Passwort</span><input name="currentPassword" type="password" autocomplete="current-password" /></label>
+                var hasPassword = a.PasswordHash.Length > 0;
+                if (a.CloudUserId is not null)
+                {
+                    <h3 class="mg-sub">MatCloud</h3>
+                    <div class="mg-connected">
+                        <img src="~/img/matcloud.svg" alt="" width="36" height="36" />
+                        <p>Verbunden mit dem MatCloud-Konto <b>@a.CloudUserName</b>. Damit meldest du dich an.</p>
+                        @if (hasPassword || a.IdentitySubject is not null)
+                        {
+                            <button type="button" class="mg-btn mg-btn--small" data-cloud-disconnect>Trennen</button>
+                        }
+                    </div>
+                    if (!hasPassword && a.IdentitySubject is null)
+                    {
+                        <p class="mg-small">Trennen kannst du, sobald dein Konto ein Passwort hat.</p>
+                    }
+                }
+                else if (Model.Settings.MatCloud is not null)
+                {
+                    <h3 class="mg-sub">MatCloud</h3>
+                    <p class="mg-note">Melde dich künftig mit deinem MatCloud-Konto an. Spielername, Fortschritt und Geräte bleiben.</p>
+                    <partial name="_CloudButton" model="@("Mit MatCloud verbinden")" />
+                }
+
+                <h3 class="mg-sub">@(hasPassword ? "Passwort ändern" : "Passwort festlegen")</h3>
+                if (!hasPassword)
+                {
+                    <p class="mg-note">Freiwillig: Dann meldest du dich auch mit <b>@a.LoginName</b> und Passwort an, ohne MatCloud.</p>
+                }
+                <form class="mg-form" data-api="/api/matgame/account/password" data-done="@(hasPassword ? "Passwort geändert." : "Passwort festgelegt.")" data-reload="@(hasPassword ? null : "1")">
+                    @if (hasPassword)
+                    {
+                        <label class="mg-field"><span>Bisheriges Passwort</span><input name="currentPassword" type="password" autocomplete="current-password" /></label>
+                    }
                     <label class="mg-field"><span>Neues Passwort</span><input name="newPassword" type="password" required minlength="@AccountLogic.PasswordMinLength" autocomplete="new-password" /></label>
                     <p class="mg-error" role="alert" hidden></p>
-                    <button class="mg-btn" type="submit">Ändern</button>
+                    <button class="mg-btn" type="submit">@(hasPassword ? "Ändern" : "Festlegen")</button>
                 </form>
             }
 

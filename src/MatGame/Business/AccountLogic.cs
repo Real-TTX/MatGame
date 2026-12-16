@@ -7,8 +7,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatGame.Business;
 
-/// <summary>A row of the account list of the administration.</summary>
-public sealed record AccountRow(long Id, string LoginName, string DisplayName, bool IsAdmin, bool IsActive, bool IsGuest, bool Linked, int Devices, DateTime? LastLoginDate, DateTime CreateDate);
+/// <summary>A row of the account list of the administration. <see cref="Linked"/>: MatIdentity, <see cref="Cloud"/>: MatCloud.</summary>
+public sealed record AccountRow(long Id, string LoginName, string DisplayName, bool IsAdmin, bool IsActive, bool IsGuest, bool Linked, bool Cloud, int Devices, DateTime? LastLoginDate,
+    DateTime CreateDate);
+
+/// <summary>A MatCloud account as its sign-in in the browser named it (MatCloud's AccountInfo: the id stays, the user name may be renamed).</summary>
+public sealed record CloudPerson(long UserId, string UserName, string DisplayName);
+
+/// <summary>What a sign-in with MatCloud did.</summary>
+public enum CloudSignInKind
+{
+    /// <summary>The account connected to the MatCloud account is signed in.</summary>
+    SignedIn,
+
+    /// <summary>A new account was made: the player picks the name for the games next.</summary>
+    Created,
+
+    /// <summary>The signed-in account (or guest) is connected to the MatCloud account now.</summary>
+    Connected,
+
+    /// <summary>An account with the same login name exists: its password proves it is the same person, then it is connected (<see cref="AccountLogic.ConnectCloudAsync"/>).</summary>
+    NeedsPassword,
+}
+
+/// <summary>The answer of <see cref="AccountLogic.CloudSignInAsync"/>: the account to sign in (not for <see cref="CloudSignInKind.NeedsPassword"/>) or the login name to ask the password of.</summary>
+public sealed record CloudSignInResult(CloudSignInKind Kind, Account? Account, string? LoginName = null);
 
 /// <summary>What the administration may change of an account.</summary>
 public sealed record AccountInput(long? Id, string? DisplayName, string? LoginName, string? Password, bool IsAdmin, bool IsActive);
@@ -211,7 +234,7 @@ public static partial class AccountLogic
         };
 
         var items = await query.Page(request)
-            .Select(a => new AccountRow(a.Id, a.LoginName, a.DisplayName, a.IsAdmin, a.IsActive, a.IsGuest, a.IdentitySubject != null,
+            .Select(a => new AccountRow(a.Id, a.LoginName, a.DisplayName, a.IsAdmin, a.IsActive, a.IsGuest, a.IdentitySubject != null, a.CloudUserId != null,
                 db.Devices.Count(d => d.AccountId == a.Id), a.LastLoginDate, a.CreateDate))
             .ToListAsync(ct);
         return new PagedResult<AccountRow>(items, matching, total);
@@ -279,6 +302,8 @@ public static partial class AccountLogic
         }
 
         account.IdentitySubject = null;
+        account.CloudUserId = null;
+        account.CloudUserName = null;
         db.Devices.RemoveRange(db.Devices.Where(d => d.AccountId == id));
         db.ActingAs(actor.AuditId);
         await db.SaveChangesAsync(ct);
@@ -375,6 +400,156 @@ public static partial class AccountLogic
         db.ActingAs(accountId);
         await db.SaveChangesAsync(ct);
     }
+
+    // ---------------------------------------------------------------- MatCloud
+
+    /// <summary>
+    /// The sign-in with a MatCloud account (its sign-in in the browser was confirmed). <paramref name="actor"/> is the account that started it, if any: then the
+    /// MatCloud account is connected to it (a guest becomes a full account, same id). Otherwise the connected account signs in, or a new one is made (when
+    /// registration is open; the first account becomes the administrator). An account with the same login name is never connected by the name alone: the
+    /// answer is <see cref="CloudSignInKind.NeedsPassword"/> and the caller asks for its password first.
+    /// </summary>
+    public static async Task<CloudSignInResult> CloudSignInAsync(AppDbContext db, Actor actor, CloudPerson person, CancellationToken ct = default)
+    {
+        var connected = await Alive(db).FirstOrDefaultAsync(a => a.CloudUserId == person.UserId, ct);
+        if (actor.IsSignedIn)
+        {
+            var account = await Alive(db).FirstOrDefaultAsync(a => a.Id == actor.AccountId && a.IsActive, ct) ?? throw new AccessDeniedException("Bitte zuerst anmelden.");
+            if (connected is not null && connected.Id != account.Id)
+            {
+                throw new BusinessException("Dieses MatCloud-Konto ist schon mit einem anderen Spielerkonto verbunden.");
+            }
+
+            if (account.IsGuest)
+            {
+                account.LoginName = await FreeLoginNameAsync(db, person.UserName, ct);
+                account.IsGuest = false;
+            }
+
+            Connect(account, person);
+            db.ActingAs(account.Id);
+            await db.SaveChangesAsync(ct);
+            return new CloudSignInResult(CloudSignInKind.Connected, account);
+        }
+
+        if (connected is not null)
+        {
+            if (!connected.IsActive)
+            {
+                throw new BusinessException("Dieses Konto ist gesperrt.");
+            }
+
+            connected.CloudUserName = Clip(person.UserName, 100);
+            connected.LastLoginDate = DateTime.UtcNow;
+            db.ActingAs(connected.Id);
+            await db.SaveChangesAsync(ct);
+            return new CloudSignInResult(CloudSignInKind.SignedIn, connected);
+        }
+
+        var login = CleanLogin(person.UserName);
+        var namesake = login is null ? null : await Alive(db).AsNoTracking()
+            .FirstOrDefaultAsync(a => a.LoginName == login && !a.IsGuest && a.CloudUserId == null && a.PasswordHash != string.Empty, ct);
+        if (namesake is not null)
+        {
+            return new CloudSignInResult(CloudSignInKind.NeedsPassword, null, namesake.LoginName);
+        }
+
+        if (!await CanRegisterAsync(db, ct))
+        {
+            throw new BusinessException("Neue Konten legt hier nur die Administration an. Wer schon ein Konto hat, verbindet es im Profil mit MatCloud.");
+        }
+
+        var display = person.DisplayName.Trim() is { Length: >= 2 } d ? d : person.UserName.Trim();
+        var created = new Account
+        {
+            LoginName = await FreeLoginNameAsync(db, person.UserName, ct),
+            DisplayName = display.Length < 2 ? "Spieler" : Clip(display, 60),
+            IsAdmin = !await HasAnyAsync(db, ct),
+            LastLoginDate = DateTime.UtcNow,
+        };
+        Connect(created, person);
+        db.ActingAs(null);
+        db.Accounts.Add(created);
+        await db.SaveChangesAsync(ct);
+        return new CloudSignInResult(CloudSignInKind.Created, created);
+    }
+
+    /// <summary>Connects the account (whose password was just checked) to the MatCloud account, unless another account has it already.</summary>
+    public static async Task ConnectCloudAsync(AppDbContext db, long accountId, CloudPerson person, CancellationToken ct = default)
+    {
+        var account = await Alive(db).FirstOrDefaultAsync(a => a.Id == accountId, ct);
+        if (account is null || await Alive(db).AnyAsync(a => a.CloudUserId == person.UserId && a.Id != accountId, ct))
+        {
+            return;
+        }
+
+        Connect(account, person);
+        db.ActingAs(accountId);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Disconnects the account from MatCloud. Only with a password (or MatIdentity) left to sign in with.</summary>
+    public static async Task DisconnectCloudAsync(AppDbContext db, Actor actor, CancellationToken ct = default)
+    {
+        Guard.SignedIn(actor);
+        var account = await Alive(db).FirstOrDefaultAsync(a => a.Id == actor.AccountId, ct) ?? throw new AccessDeniedException("Bitte zuerst anmelden.");
+        if (account.CloudUserId is null)
+        {
+            return;
+        }
+
+        if (account.PasswordHash.Length == 0 && account.IdentitySubject is null)
+        {
+            throw new BusinessException("Ohne MatCloud kannst du dich sonst nicht mehr anmelden. Leg zuerst ein Passwort fest.");
+        }
+
+        account.CloudUserId = null;
+        account.CloudUserName = null;
+        db.ActingAs(account.Id);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static void Connect(Account account, CloudPerson person)
+    {
+        account.CloudUserId = person.UserId;
+        account.CloudUserName = Clip(person.UserName, 100);
+        account.LastLoginDate = DateTime.UtcNow;
+    }
+
+    /// <summary>A free login name from the MatCloud user name: the name itself, else with a number ("anna2"), else "cloud-&lt;id&gt;".</summary>
+    private static async Task<string> FreeLoginNameAsync(AppDbContext db, string userName, CancellationToken ct)
+    {
+        var stem = CleanLogin(userName) ?? "spieler";
+        if (stem.StartsWith("gast-", StringComparison.Ordinal) || stem.StartsWith("deleted-", StringComparison.Ordinal))
+        {
+            stem = "mc-" + stem;
+        }
+
+        stem = Clip(stem, 36);
+        var taken = await db.Accounts.Where(a => a.LoginName.StartsWith(stem)).Select(a => a.LoginName).ToListAsync(ct);
+        if (!taken.Contains(stem))
+        {
+            return stem;
+        }
+
+        for (var i = 2; i < 1000; i++)
+        {
+            if (!taken.Contains(stem + i.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            {
+                return stem + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+
+        return "cloud-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+    }
+
+    private static string? CleanLogin(string? value)
+    {
+        var text = value?.Trim().ToLowerInvariant().Replace(' ', '.');
+        return text is not null && LoginRegex().IsMatch(text) ? text : null;
+    }
+
+    private static string Clip(string value, int max) => value.Length > max ? value[..max] : value;
 
     // ---------------------------------------------------------------- rules
 

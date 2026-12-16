@@ -1,0 +1,17 @@
+@model string
+@* The sign-in with MatCloud (the model is the label): js/portal.js starts it at /api/matgame/session/matcloud, opens MatCloud's page with the code and asks until it
+   is confirmed. Signed in, it connects the account instead. *@
+<div class="mg-cloud" data-cloud>
+    <button type="button" class="mg-btn mg-btn--cloud mg-btn--wide" data-cloud-start>
+        <img src="~/img/matcloud.svg" alt="" width="22" height="22" />@Model
+    </button>
+    <div class="mg-cloud__wait" data-cloud-wait hidden>
+        <p class="mg-note">Bestätige in MatCloud diesen Code. Danach geht es hier von selbst weiter.</p>
+        <p class="mg-cloud__code" data-cloud-code></p>
+        <div class="mg-cloud__actions">
+            <a class="mg-btn mg-btn--small" data-cloud-open href="#" target="_blank" rel="noopener">MatCloud öffnen</a>
+            <button type="button" class="mg-btn mg-btn--small mg-btn--ghost" data-cloud-cancel>Abbrechen</button>
+        </div>
+    </div>
+    <p class="mg-error" role="alert" hidden></p>
+</div>

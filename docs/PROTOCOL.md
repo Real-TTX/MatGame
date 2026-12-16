@@ -51,14 +51,17 @@ Account in every answer: `{ id, name, loginName, isAdmin, isGuest }`.
 
 | Call | Body | Answer |
 |---|---|---|
-| `GET /session` | – | `{ signedIn, account, canRegister, guests, antiforgery, server: { name, version } }` (browser: also renews the antiforgery token; app: the account of the token) |
-| `POST /session/login` | `{ loginName, password }` | session (sets the cookie) |
+| `GET /session` | – | `{ signedIn, account, canRegister, guests, firstRun, matcloud, antiforgery, server: { name, version } }` (browser: also renews the antiforgery token; app: the account of the token; `matcloud`: the sign-in with MatCloud is on) |
+| `POST /session/login` | `{ loginName, password, cloudAttempt? }` | session (sets the cookie; `cloudAttempt`: a confirmed sign-in with MatCloud that answered `password`, connected now) |
+| `POST /session/matcloud` | `{}` | `{ attempt, code: "ABCD-EFGH", url, interval }` (browser only, see "Sign-in with MatCloud") |
+| `POST /session/matcloud/poll` | `{ attempt }` | `{ state: pending \| denied \| expired \| password \| created \| connected \| signedIn, … }` |
 | `POST /session/register` | `{ displayName, loginName, password }` | session |
 | `POST /session/guest` | `{ name }` | session (a guest account, cookie) |
 | `POST /session/logout` | `{}` | session |
 | `POST /account/upgrade` | `{ displayName, loginName, password }` | session (the guest becomes an account, same id) |
 | `PUT /account` | `{ displayName }` | session |
-| `POST /account/password` | `{ currentPassword, newPassword }` | `{ ok }` |
+| `POST /account/password` | `{ currentPassword, newPassword }` | `{ ok }` (without a password yet – an account of MatCloud – `currentPassword` is not asked) |
+| `DELETE /account/matcloud` | – | `204` (disconnects MatCloud; `400` while it is the only way to sign in) |
 | `GET /account/devices` | – | `[{ id, name, platform, game, createDate, lastUsedDate, current }]` |
 | `DELETE /account/devices/{id}` | – | `{ ok }` (signs the device out) |
 | `POST /token` | `{ loginName, password, device: { name, platform, game } }` | `{ token, account }` (app) |
@@ -71,6 +74,27 @@ Account in every answer: `{ id, name, loginName, isAdmin, isGuest }`.
 
 Device tokens: 32 random bytes (base64url), stored as SHA-256, one per device, valid until revoked (unused for 180 days = expired). Guests: name of their choice
 (2–24 characters, "(Gast)" is shown after it), no password, no ranking; the admin can switch guests off.
+
+## Sign-in with MatCloud
+
+Players sign in with their MatCloud account (Admin › Einstellungen › MatCloud, default `https://matcloud.info`, empty = off). MatCloud has its own accounts and
+no MatIdentity, so MatGame uses MatCloud's sign-in in the browser (MatCloud contract 1.36.0, app id `matgame`); the server talks to MatCloud, the browser only
+holds the id of its attempt (`Web/CloudSignIn`, kept ten minutes in memory):
+
+1. `POST /session/matcloud`: MatGame starts `POST <matcloud>/api/v1/devices/link` (device `<server name> · <host>`, platform `web`) and answers the code and
+   MatCloud's page `/Connect?code=…`. The portal opens it in a new tab.
+2. The person signs in to MatCloud there, sees MatGame and the code, and confirms.
+3. `POST /session/matcloud/poll` every `interval` seconds: MatGame asks `…/devices/link/poll`; once confirmed it takes the account (`userId`, `userName`,
+   `displayName`), signs the device out at once (`…/devices/logout`: no MatGame device stays in MatCloud) and answers:
+   - `signedIn`: the account connected to that MatCloud account (`Account.CloudUserId`; the id, because a user name can be renamed) is signed in;
+   - `created`: a new account (registration open; the first becomes the administrator), login name from the MatCloud user name; the portal asks
+     "Wie willst du in den Spielen heißen?" next (`PUT /account`), prefilled with the name in MatCloud – the player name stays MatGame's own;
+   - `connected`: somebody signed in started it (profile "Mit MatCloud verbinden", or a guest: it becomes a full account, same id);
+   - `password` + `loginName`: an account with that login name exists and is never connected by the name alone; `POST /session/login` with its password and
+     `cloudAttempt` connects it.
+   `signedIn`, `created` and `connected` set the cookie and carry `account` and a new `antiforgery`.
+
+The apps keep signing in through `/link` in the browser; the sign-in panel there offers MatCloud too.
 
 ## Version check and switched-off games
 

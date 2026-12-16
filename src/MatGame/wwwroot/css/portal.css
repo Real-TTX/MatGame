@@ -81,6 +81,23 @@ body.mg-portal {
 .mg-btn--wide { width: 100%; }
 .mg-btn[disabled], .mg-btn.is-disabled { opacity: 0.55; cursor: default; transform: none; }
 
+/* ---- MatCloud: its sign-in wears MatCloud's sky blue (white text 5.9:1) ---- */
+.mg-btn--cloud, .mg-portal a.mg-btn--cloud { min-height: 50px; border-radius: 14px; font-size: 16px; background: #0369a1; border-color: transparent; color: var(--mg-white); }
+.mg-btn--cloud:hover { background: #0b7bbd; }
+.mg-btn--cloud img { width: 22px; height: 22px; border-radius: 6px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.mg-cloud { display: grid; gap: 10px; }
+.mg-cloud__wait { padding: 16px; border-radius: 14px; background: var(--mg-bg); border: 1px solid var(--mg-line-2); text-align: center; }
+.mg-cloud__wait .mg-note { margin: 0 0 10px; }
+.mg-cloud__code { margin: 0 0 14px; font: 700 28px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.12em; color: var(--mg-white); }
+.mg-cloud__actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.mg-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 13px; color: var(--mg-dim); }
+.mg-or::before, .mg-or::after { content: ""; flex: 1; height: 1px; background: var(--mg-line-2); }
+.mg-connected { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--mg-bg); }
+.mg-connected img { flex: none; border-radius: 9px; }
+.mg-connected p { flex: 1; margin: 0; font-size: 14px; color: var(--mg-muted); }
+.mg-connected b { color: var(--mg-white); }
+.mg-btn[hidden], .mg-cloud[hidden], .mg-or[hidden], .mg-tabs[hidden] { display: none; }
+
 .mg-fps { min-height: 40px; padding: 0 12px; gap: 8px; background: transparent; color: var(--mg-muted); font-size: 13px; font-weight: 600; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
 .mg-fps__light { width: 8px; height: 8px; border-radius: 50%; background: #4b4366; }
 .mg-fps kbd { font: 600 11px/1 "Inter", sans-serif; padding: 2px 5px; border: 1px solid #4b4366; border-radius: 4px; }
@@ -181,7 +198,8 @@ a.mg-card:hover .mg-card__play, a.mg-card:focus-visible .mg-card__play { opacity
 .mg-ok { margin: 0 0 18px; padding: 10px 12px; background: rgba(74, 222, 128, 0.1); border: 1px solid #1f6b45; border-radius: 10px; color: var(--mg-ok); font-weight: 600; }
 
 .mg-profile__head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
-.mg-profile__head .mg-title { margin-bottom: 2px; }
+.mg-profile__head > div { min-width: 0; }
+.mg-profile__head .mg-title { margin-bottom: 2px; overflow-wrap: break-word; }
 .mg-profile__head .mg-note { margin: 0; }
 .mg-profile__foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .mg-levels, .mg-devices { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -230,6 +248,7 @@ a.mg-card:hover .mg-card__play, a.mg-card:focus-visible .mg-card__play { opacity
 
 /* ---- phones ---- */
 @media (max-width: 720px) {
+  .mg-profile__head .mg-title { font-size: 21px; }
   .mg-top__in { gap: 10px; padding-block: 10px; }
   .mg-nav, .mg-hide-sm, .mg-fps kbd, .mg-chip__name { display: none; }
   .mg-brand__name { font-size: 17px; }

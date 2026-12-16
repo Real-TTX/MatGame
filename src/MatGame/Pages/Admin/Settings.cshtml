@@ -14,6 +14,7 @@
         <md-tab-group label="Bereiche der Einstellungen">
             <md-tab-button panel="settings-general" icon="settings" active="@(tab == "general")">Allgemein</md-tab-button>
             <md-tab-button panel="settings-address" icon="globe" active="@(tab == "address")">Adresse</md-tab-button>
+            <md-tab-button panel="settings-matcloud" icon="cloud" active="@(tab == "matcloud")">MatCloud</md-tab-button>
         </md-tab-group>
 
         <md-tab-panel id="settings-general" active="@(tab == "general")">
@@ -31,6 +32,15 @@
                 <div class="mat-card__body mat-form">
                     <md-field name="MovedTo" kind="url" label="Neue Adresse dieses Servers" value="@Model.MovedTo" optional="true" maxlength="300" placeholder="https://matgame.de"
                               hint="Nur bei einem Domainwechsel: die Apps übernehmen die neue Adresse selbst (Discovery „moved“). Konten und Geräte bleiben gültig." />
+                </div>
+            </div>
+        </md-tab-panel>
+
+        <md-tab-panel id="settings-matcloud" active="@(tab == "matcloud")">
+            <div class="mat-card">
+                <div class="mat-card__body mat-form">
+                    <md-field name="MatCloud" kind="url" label="Server" value="@Model.MatCloud" optional="true" maxlength="300" placeholder="@ServerSettings.DefaultMatCloud"
+                              hint="Spieler melden sich mit ihrem MatCloud-Konto an und wählen hier ihren Spielernamen. Leer: ohne MatCloud." />
                 </div>
             </div>
         </md-tab-panel>

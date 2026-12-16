@@ -47,6 +47,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(a => a.IdentitySubject).HasMaxLength(200);
             e.HasIndex(a => a.LoginName).IsUnique();
             e.HasIndex(a => a.IdentitySubject).IsUnique().HasFilter("\"IdentitySubject\" IS NOT NULL");
+            e.Property(a => a.CloudUserName).HasMaxLength(100);
+            e.HasIndex(a => a.CloudUserId).IsUnique().HasFilter("\"CloudUserId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<Device>(e =>
