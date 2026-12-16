@@ -11,7 +11,7 @@
 ---
 
 MatGame ist der **Master** für BunnyWarfare, King Bee, TurboToys und alle späteren Mat-Spiele: eine Docker-App, in der die Spiele als **Plugins**
-stecken. Das öffentliche Portal ist unter [games.rltx.de](https://games.rltx.de/) erreichbar. Es bietet:
+stecken. Das öffentliche Portal ist unter [games.matcloud.info](https://games.matcloud.info/) erreichbar. Es bietet:
 
 - 🎮 **das Portal** – alle Spiele als Karten, ein Klick startet das Spiel im Browser,
 - 📊 **FPS-Anzeige** – im Portal auf **FPS** tippen oder im Spiel **F8** drücken. **Umschalt + F8** wechselt die Ecke. Der Browser speichert beides für alle Spiele. Die Anzeige schätzt die Bildrate anhand der Zeichenzyklen der größten aktiven Spielfläche. In Menüs ohne laufende Canvas-Animation steht „FPS · Browser“ für die Bildrate des Browsers.
@@ -47,7 +47,7 @@ Keine Variable ist nötig. Optional (Umgebung des Dienstes `web`):
 | `MATGAME_GAMES` | nur diese Spiele laden, z. B. `bunnywarfare,kingbee` (Standard: alle eingebauten) |
 | `MATGAME_PORT` | ein anderer Port des Hosts (Standard 2770; das eigene Image von TurboToys setzt 2773) |
 | `MATGAME_DB` | eine andere PostgreSQL-Verbindung (Standard: der `db`-Dienst des Stacks) |
-| `MAT_PUBLIC_URL` | die öffentliche Adresse für die Geräte-Anmeldung. Für das öffentliche Portal in der Compose-`.env` auf `https://games.rltx.de` setzen. Ohne Vorgabe gilt die Adresse des Aufrufs. |
+| `MAT_PUBLIC_URL` | die öffentliche Adresse für die Geräte-Anmeldung. Für das öffentliche Portal in der Compose-`.env` auf `https://games.matcloud.info` setzen. Ohne Vorgabe gilt die Adresse des Aufrufs. |
 | `MAT_API_KEY` | der Schlüssel der Mat-Plattform-API (`/api/state`, `/api/configure`, `/api/actions`) für Mattiverse |
 | `MATIDENTITY_AUTHORITY` | Anmeldung über MatIdentity (Single Sign-on); ohne: nur die eigene Anmeldung |
 | `MATIDENTITY_CLIENT_ID` / `MATIDENTITY_CLIENT_SECRET` | der Client von MatGame in MatIdentity (Standard-Id: `matgame`) |
