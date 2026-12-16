@@ -5,7 +5,7 @@ Guidance for working in this repository. Keep it in sync with the code.
 ## What MatGame is
 
 The **master server of the Mat games**: one Docker app with the games as **plugins** (the MatCloud module pattern). It has the portal (`/`, player-facing,
-cartoon look), one account for all games (or guests), the device sign-in of the apps (`/link`), the discovery for the apps (`/.well-known/matgame`), the
+"Arcade-Nacht" look), one account for all games (or guests), the device sign-in of the apps (`/link`), the discovery for the apps (`/.well-known/matgame`), the
 administration (`/Admin`, MatUi) with one group per game, and the Mat platform contract (`/api`, MatPlatform 2.4, optional MatIdentity). Each game is a
 plugin (`MatGame.Sdk.IGameModule`) in its own repository: BunnyWarfare (`../BunnyWarfare/src/BunnyWarfare.Module`), KingBee (`../KingBee/server/KingBee.Module`), TurboToys (`../TurboToys/src/TurboToys.Module`; it also builds an own image with only itself on port 2773 through `MATGAME_PORT`/`MATGAME_GAMES`),
 DriftKing (`../DriftKing/src/DriftKing.Module`; compiled in when the folder exists, like NightShift; own image with only itself on port 2771 through `MATGAME_PORT`/`MATGAME_GAMES`),
@@ -51,7 +51,7 @@ Accent violet `#6d28d9` (not yet in MatDesign's `AppRegistry.cs`: add it there).
   the migrations history lives in the schema too. A game never touches the host's schema.
 - **UI:** the administration is MatUi (rules of the MatDesign rulebook: toolbar/table/pager lists, edit pages with md-buttons, tabs, show-if). The admin kit
   (tag helpers, partials `_Toolbar`, `_Pager`, `_FormSummary`, `_Empty`, `ToolbarModel`, `PagerModel`, `Ui`) lives in **MatGame.Sdk** so plugins use the same.
-  The portal (`Pages/Index`, `Link`, `Account/*`, `About`, `Error`: layout `_PortalLayout`, `css/portal.css`, `js/portal.js`) is the games' cartoon look, not MatUi. The look is `airy` (`data-look` on `<html>` in every layout, MatDesign rule COLOR-12).
+  The portal (`Pages/Index`, `Link`, `Account/*`, `About`, `Error`: layout `_PortalLayout`, `css/portal.css`, `js/portal.js`) is the "Arcade-Nacht" look, not MatUi: a dark night ground so the games' own covers glow, Unbounded + Inter (self-hosted in `wwwroot/fonts`), each game's accent on its own buttons; the start page has a spotlight carousel (`IndexModel.ChooseSpotlight`: busiest games first, else a daily rotation) and `/link` shows the asking game's icon and cover. The look is `airy` (`data-look` on `<html>` in every layout, MatDesign rule COLOR-12).
 
 ## Map
 

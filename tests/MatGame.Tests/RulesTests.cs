@@ -1,4 +1,5 @@
 using MatGame.Business;
+using MatGame.Pages;
 using MatGame.Sdk;
 using MatGame.Tests.SampleGame;
 using MatGame.Web;
@@ -88,4 +89,26 @@ public sealed class RulesTests
         Guard.AdminOrSelf(new Actor(5, "Hoppel", false), 5);
         Guard.Admin(Actor.System);
     }
+
+    [Fact]
+    public void The_spotlight_shows_the_busiest_games_first_and_otherwise_turns_daily()
+    {
+        static PortalGame Game(string id, int online, bool enabled = true) =>
+            new(id, id, "", $"/{id}/", "#123456", null, null, enabled, new GameStats(online, 0), null);
+        var games = new[] { Game("a", 0), Game("b", 0), Game("c", 3), Game("d", 0, enabled: false), Game("e", 1), Game("f", 0), Game("g", 0) };
+
+        var day1 = IndexModel.ChooseSpotlight(games, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(["c", "e", "b", "f"], day1.Select(s => s.Game.Id));
+        Assert.Equal(["3 spielen gerade", "1 spielt gerade", "Empfohlen", "Empfohlen"], day1.Select(s => s.Eyebrow));
+
+        var day2 = IndexModel.ChooseSpotlight(games, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(["c", "e", "f", "g"], day2.Select(s => s.Game.Id));
+        Assert.Empty(IndexModel.ChooseSpotlight([Game("x", 5, enabled: false)], DateTime.UtcNow));
+    }
+
+    [Theory]
+    [InlineData("#ff8a3d", "#140b02")]
+    [InlineData("#126968", "#ffffff")]
+    [InlineData("red", "#ffffff")]
+    public void A_light_accent_gets_dark_text(string accent, string text) => Assert.Equal(text, PortalColors.On(accent));
 }

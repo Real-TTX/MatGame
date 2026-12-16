@@ -49,7 +49,7 @@ Das Plugin-Muster kommt aus MatCloud: Dort steckt jede App als `ICloudModule` mi
 | Publikum | die eigenen Geräte eines Kontos (Thix-Apps) | öffentlich: Registrierung, Gäste, Fremde spielen gegeneinander |
 | Last | Sync, kurze Anfragen | Echtzeit über SignalR, Simulation auf dem Server, Bots, Partien im Speicher |
 | Neustart | harmlos | bricht laufende Partien ab, also seltener und gezielter |
-| Domain, Look | Werkzeug (MatUi) | Spiel: Cartoon-Portal und eigene Marke |
+| Domain, Look | Werkzeug (MatUi) | Spiel: dunkles Arcade-Portal („Arcade-Nacht“), jedes Spiel mit eigener Marke |
 
 Beide teilen sich Muster und Bausteine: Geräte-Anmeldung, kopierte Verträge, MatPlatform und MatIdentity.
 
