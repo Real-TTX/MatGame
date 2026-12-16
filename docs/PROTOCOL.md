@@ -41,7 +41,9 @@ Errors: `400 { error, field }` (a rule, field camelCase or null), `401` not sign
 ```
 
 `status`: `ok`, `off` (switched off by an admin: apps offer only offline play). `moved`: the new address of this master (set in the admin when the domain changes);
-apps replace the stored address and ask again.
+apps replace the stored address, move the device token stored for the old one (`token:<old>` → `token:<new>`, unless the new one has its own) and ask again.
+An app built with the current public address (`PUBLIC_SERVER` in `sdk/js/servers.js`, `https://games.matcloud.info`) takes over a built-in entry of an earlier one
+(`games.matthix.de`, `games.rltx.de`) the same way at start.
 
 ## Host API (`/api/matgame`)
 
