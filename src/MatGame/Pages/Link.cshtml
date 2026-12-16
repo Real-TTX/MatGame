@@ -5,33 +5,55 @@
     ViewData["Title"] = "App anmelden";
     var me = Model.Me;
     var back = "/link" + (string.IsNullOrEmpty(Model.Code) ? "" : "?code=" + Uri.EscapeDataString(Model.Code));
-    var platform = Model.Link?.Platform switch { "windows" => "Windows", "android" => "Android", "ios" => "iOS", "macos" => "macOS", var p => p };
+    var game = Model.Game;
 }
 
-<header class="mg-top">
-    <a class="mg-brand" href="/"><img src="~/img/logo-mark.svg" alt="" width="44" height="44" /><span class="mg-brand__name">@Model.Settings.Name</span></a>
-</header>
+@section Actions {
+    @if (me.IsSignedIn)
+    {
+        <a class="mg-chip" href="/?profile=1" aria-label="Angemeldet als @me.DisplayName">
+            <span class="mg-avatar" aria-hidden="true">@Ui.Initials(me.DisplayName)</span>
+            <span class="mg-chip__name">@me.DisplayName</span>
+        </a>
+    }
+}
+
+@if (game?.Cover is not null)
+{
+    <div class="mg-backdrop" aria-hidden="true"><img src="@game.Cover" alt="" /></div>
+}
 
 <main class="mg-center">
     @if (Model.Done is not null)
     {
-        <section class="mg-panel">
-            <h1 class="mg-title">@(Model.Done == "approved" ? "Fertig!" : "Abgelehnt")</h1>
-            <p class="@(Model.Done == "approved" ? "mg-ok" : "mg-error")">@(Model.Done == "approved" ? "Die App ist jetzt angemeldet. Du kannst dieses Fenster schließen und weiterspielen." : "Die App wurde nicht angemeldet.")</p>
-            <p><a class="mg-btn mg-btn--wide" href="/">Zu den Spielen</a></p>
+        var approved = Model.Done == "approved";
+        <section class="mg-panel mg-panel--center" aria-labelledby="mg-link-title">
+            <img class="mg-logo" style="margin-inline: auto" src="~/img/logo-mark.svg" alt="" width="56" height="56" />
+            <h1 class="mg-title" id="mg-link-title">@(approved ? "Fertig!" : "Abgelehnt")</h1>
+            <p class="@(approved ? "mg-ok" : "mg-error")">@(approved ? "Die App ist jetzt angemeldet. Du kannst dieses Fenster schließen und weiterspielen." : "Die App wurde nicht angemeldet.")</p>
+            <p class="mg-small"><a class="mg-btn mg-btn--wide" href="/">Zu den Spielen</a></p>
         </section>
     }
     else if (!me.IsSignedIn)
     {
-        <div class="mg-stack">
-            <p class="mg-hero-note">Melde dich an, um die App zu verbinden.</p>
-            <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, false, Model.FirstRun, Model.IdentityEnabled, back, Model.FirstRun ? "register" : "login", Closable: false))" />
-        </div>
+        <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, false, Model.FirstRun, Model.IdentityEnabled, back, Model.FirstRun ? "register" : "login", Closable: false))" />
     }
     else
     {
-        <section class="mg-panel" aria-labelledby="mg-link-title">
-            <h1 class="mg-title" id="mg-link-title">App anmelden</h1>
+        <section class="mg-panel mg-panel--center" aria-labelledby="mg-link-title">
+            <div class="mg-pair" aria-hidden="true">
+                @if (game?.Icon is not null)
+                {
+                    <img src="@game.Icon" alt="" />
+                }
+                else
+                {
+                    <span class="mg-pair__device"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2" /><path d="M11 18h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></span>
+                }
+                <svg class="mg-pair__arrow" viewBox="0 0 28 12"><path d="M1 6h26M21 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <img src="~/img/logo-mark.svg" alt="" />
+            </div>
+            <h1 class="mg-title" id="mg-link-title">App verbinden?</h1>
             <form method="@(Model.Link is null ? "get" : "post")" class="mg-form" novalidate>
                 @if (!ViewData.ModelState.IsValid)
                 {
@@ -39,12 +61,17 @@
                 }
                 @if (Model.Link is { } link)
                 {
-                    <p class="mg-note">Die App <b>@link.DeviceName</b>@(string.IsNullOrEmpty(platform) ? "" : $" ({platform})") möchte sich als <b>@me.DisplayName</b> anmelden. Stimmt der Code mit dem in der App überein?</p>
-                    <div class="mg-code">@link.Code</div>
+                    <p class="mg-note">Die App <b>@(game?.Name ?? link.DeviceName)</b>@(game is null ? "" : $" ({link.DeviceName})") möchte sich als <b>@me.DisplayName</b> anmelden. Stimmt der Code mit dem in der App überein?</p>
+                    <div class="mg-code" role="img" aria-label="Code @link.Code">
+                        @foreach (var c in link.Code)
+                        {
+                            <span class="@(c == '-' ? "mg-code__dash" : null)">@(c == '-' ? "–" : c.ToString())</span>
+                        }
+                    </div>
                     <input type="hidden" name="Code" value="@link.Code" />
                     <div class="mg-buttons">
-                        <button class="mg-btn mg-btn--primary" type="submit" name="decision" value="approve">Anmelden</button>
                         <button class="mg-btn mg-btn--danger" type="submit" name="decision" value="deny">Ablehnen</button>
+                        <button class="mg-btn mg-btn--primary" type="submit" name="decision" value="approve">Verbinden</button>
                     </div>
                 }
                 else
@@ -54,10 +81,11 @@
                         <p class="mg-error" role="alert">Diesen Code gibt es nicht (mehr). Starte die Anmeldung in der App neu oder tipp den Code noch einmal ein.</p>
                     }
                     <p class="mg-note">Gib den Code ein, den dir die App zeigt.</p>
-                    <label class="mg-field"><span>Code</span><input name="Code" value="@Model.Code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" autocapitalize="characters" required /></label>
+                    <label class="mg-field"><span class="mg-sr">Code</span><input class="mg-code-input" name="Code" value="@Model.Code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" autocapitalize="characters" required /></label>
                     <button class="mg-btn mg-btn--primary mg-btn--wide" type="submit">Weiter</button>
                 }
             </form>
+            <p class="mg-small">Nicht du? <button type="button" class="mg-linkbtn" data-logout="@back">Mit anderem Konto anmelden</button></p>
         </section>
     }
 </main>

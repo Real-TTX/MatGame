@@ -130,10 +130,49 @@ for (const button of $$('[data-remove-device]')) {
     });
 }
 
-$('[data-logout]')?.addEventListener('click', async () => {
-    try {
-        await call('/api/matgame/session/logout', { body: {} });
-    } finally {
-        location.href = '/';
-    }
-});
+// sign out; data-logout may name the page to go to afterwards (the device page: sign in with another account)
+for (const button of $$('[data-logout]')) {
+    button.addEventListener('click', async () => {
+        const next = button.dataset.logout;
+        try {
+            await call('/api/matgame/session/logout', { body: {} });
+        } finally {
+            location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+        }
+    });
+}
+
+// ---------------------------------------------------------------- spotlight and copy
+
+// the spotlight: the dots switch the game; it moves on by itself every 8 s unless the pointer or the focus is in it, or motion is reduced
+const spot = $('[data-spot]');
+if (spot) {
+    const slides = $$('[data-slide]', spot);
+    const dots = $$('[data-dot]', spot);
+    let current = 0;
+    let timer;
+    const show = index => {
+        current = (index + slides.length) % slides.length;
+        slides.forEach((slide, i) => (slide.hidden = i !== current));
+        dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === current)));
+    };
+    const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || spot.matches(':hover, :focus-within') || document.hidden;
+    const schedule = () => {
+        clearInterval(timer);
+        if (slides.length > 1) timer = setInterval(() => { if (!still()) show(current + 1); }, 8000);
+    };
+    dots.forEach((dot, i) => dot.addEventListener('click', () => { show(i); schedule(); }));
+    schedule();
+}
+
+// copies the server address for the apps
+for (const button of $$('[data-copy]')) {
+    button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(button.dataset.copy);
+            toast('Adresse kopiert.');
+        } catch {
+            toast(button.dataset.copy);
+        }
+    });
+}

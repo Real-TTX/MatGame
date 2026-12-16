@@ -4,91 +4,146 @@
     Layout = "_PortalLayout";
     var a = Model.Account;
     var tab = Model.OpenPanel is "register" or "guest" ? Model.OpenPanel : Model.FirstRun ? "register" : "login";
+    var origin = $"{Request.Scheme}://{Request.Host}";
+    const string Play = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 2.5v11l9-5.5z\" fill=\"currentColor\"/></svg>";
 }
 
-<header class="mg-top">
-    <a class="mg-brand" href="/">
-        <img src="~/img/logo-mark.svg" alt="" width="44" height="44" />
-        <span class="mg-brand__name">@Model.Settings.Name</span>
-    </a>
-    <nav class="mg-top__actions">
-        <button type="button" class="mg-btn mg-fps" data-mg-fps-toggle aria-pressed="false" aria-keyshortcuts="F8"
-                aria-label="FPS in allen Spielen anzeigen" title="FPS in allen Spielen anzeigen (F8) · Ecke wechseln (Umschalt + F8)">
-            <span class="mg-fps__light" aria-hidden="true"></span>FPS <kbd>F8</kbd>
+@section Actions {
+    <button type="button" class="mg-btn mg-fps" data-mg-fps-toggle aria-pressed="false" aria-keyshortcuts="F8"
+            aria-label="FPS in allen Spielen anzeigen" title="FPS in allen Spielen anzeigen (F8) · Ecke wechseln (Umschalt + F8)">
+        <span class="mg-fps__light" aria-hidden="true"></span>FPS <kbd>F8</kbd>
+    </button>
+    @if (a is null)
+    {
+        <button type="button" class="mg-btn mg-btn--primary" data-open="auth">Anmelden</button>
+    }
+    else
+    {
+        @if (a.IsAdmin)
+        {
+            <a class="mg-btn mg-btn--ghost mg-hide-sm" href="/Admin">Administration</a>
+        }
+        <button type="button" class="mg-chip" data-open="profile" aria-label="Mein Profil">
+            <span class="mg-avatar" aria-hidden="true">@Ui.Initials(a.DisplayName)</span>
+            <span class="mg-chip__name">@a.DisplayName@(a.IsGuest ? " (Gast)" : "")</span>
         </button>
-        @if (a is null)
-        {
-            <button type="button" class="mg-btn mg-btn--primary" data-open="auth">Anmelden</button>
-        }
-        else
-        {
-            @if (a.IsAdmin)
-            {
-                <a class="mg-btn mg-btn--ghost mg-hide-sm" href="/Admin">Administration</a>
-            }
-            <button type="button" class="mg-chip" data-open="profile" aria-label="Mein Profil">
-                <span class="mg-avatar" aria-hidden="true">@Ui.Initials(a.DisplayName)</span>
-                <span class="mg-chip__name">@a.DisplayName@(a.IsGuest ? " (Gast)" : "")</span>
-            </button>
-        }
-    </nav>
-</header>
+    }
+}
 
 <main class="mg-main">
-    <section class="mg-hero">
-        <h1>@(a is null ? "Lust auf eine Runde?" : $"Hallo {a.DisplayName}!")</h1>
-        <p>@(Model.Games.Count == 0 ? "Auf diesem Server ist noch kein Spiel eingerichtet." : "Such dir ein Spiel aus – im Browser, sofort, gegen Freunde oder Bots.")</p>
-    </section>
-
-    <section class="mg-games" aria-label="Spiele">
-        @foreach (var g in Model.Games)
-        {
-            <article class="mg-card @(g.IsEnabled ? "" : "is-off")" style="--mg-accent:@(Ui.IsColor(g.Accent) ? g.Accent : "#6d28d9")">
-                <div class="mg-card__cover">
+    @if (Model.Spotlight.Count > 0)
+    {
+        <section class="mg-spot" aria-roledescription="Karussell" aria-label="Im Rampenlicht" data-spot>
+            @for (var i = 0; i < Model.Spotlight.Count; i++)
+            {
+                var s = Model.Spotlight[i];
+                var g = s.Game;
+                <article class="mg-spot__slide" style="--mg-accent:@g.Accent;--mg-on-accent:@g.OnAccent" aria-roledescription="Folie" aria-label="@(i + 1) von @Model.Spotlight.Count: @g.Name" hidden="@(i > 0)" data-slide>
                     @if (g.Cover is not null)
                     {
-                        <img src="@g.Cover" alt="" loading="lazy" />
+                        <img class="mg-spot__cover" src="@g.Cover" alt="" loading="@(i == 0 ? "eager" : "lazy")" />
                     }
                     else
                     {
-                        <span class="mg-card__initial" aria-hidden="true">@g.Name[..1]</span>
+                        <span class="mg-spot__cover" aria-hidden="true"></span>
                     }
-                    @if (g.Profile is { } p)
+                    <div class="mg-spot__shade"></div>
+                    <div class="mg-spot__body">
+                        <span class="mg-spot__eyebrow">@s.Eyebrow</span>
+                        <h1 class="mg-spot__name">
+                            @if (g.Icon is not null)
+                            {
+                                <img src="@g.Icon" alt="" />
+                            }
+                            @g.Name
+                        </h1>
+                        <p class="mg-spot__text">@g.Tagline</p>
+                        <div class="mg-spot__actions">
+                            <a class="mg-btn mg-btn--play" href="@g.Path">@Html.Raw(Play)Spielen</a>
+                            <span>@g.StatsText</span>
+                        </div>
+                    </div>
+                </article>
+            }
+            @if (Model.Spotlight.Count > 1)
+            {
+                <div class="mg-spot__dots">
+                    @for (var i = 0; i < Model.Spotlight.Count; i++)
                     {
-                        <span class="mg-badge" title="@(p.Detail ?? "Dein Level")">Level @p.Level</span>
+                        <button type="button" aria-label="Zeige @Model.Spotlight[i].Game.Name" aria-current="@(i == 0 ? "true" : "false")" data-dot="@i"></button>
                     }
                 </div>
-                <div class="mg-card__body">
-                    <h2 class="mg-card__title">@g.Name</h2>
-                    <p class="mg-card__text">@g.Tagline</p>
-                    <p class="mg-card__stats">
-                        <span><b>@g.Stats.PlayersOnline</b> online</span>
-                        <span><b>@g.Stats.RunningMatches</b> @(g.Stats.RunningMatches == 1 ? "Partie" : "Partien")</span>
-                    </p>
-                    @if (g.IsEnabled)
-                    {
-                        <a class="mg-btn mg-btn--primary mg-btn--wide" href="@g.Path">Spielen</a>
-                    }
-                    else
-                    {
-                        <span class="mg-btn mg-btn--wide is-disabled" aria-disabled="true">Gerade abgeschaltet</span>
-                    }
-                </div>
-            </article>
-        }
-    </section>
+            }
+        </section>
+    }
 
-    <section class="mg-apps">
-        <h2>Auch als App</h2>
-        <p>Die Spiele gibt es für Windows – offline gegen Bots, online gegen alle auf diesem Server. Trag in der App unter <b>Server</b> diese Adresse ein:
-            <code data-origin>@($"{Request.Scheme}://{Request.Host}")</code></p>
+    <div class="mg-head" id="spiele">
+        <h2>@(a is null ? "Alle Spiele" : $"Hallo {a.DisplayName}!")</h2>
+        <span>@(Model.Games.Count == 1 ? "1 Spiel" : $"{Model.Games.Count} Spiele") · im Browser, sofort</span>
+    </div>
+
+    @if (Model.Games.Count == 0)
+    {
+        <p class="mg-empty">Auf diesem Server ist noch kein Spiel eingerichtet.</p>
+    }
+    else
+    {
+        <section class="mg-games" aria-label="Spiele">
+            @foreach (var g in Model.Games)
+            {
+                <a class="mg-card@(g.IsEnabled ? "" : " is-off")" href="@(g.IsEnabled ? g.Path : null)" aria-disabled="@(g.IsEnabled ? null : "true")" style="--mg-accent:@g.Accent;--mg-on-accent:@g.OnAccent">
+                    <span class="mg-card__cover">
+                        <span class="mg-card__initial" aria-hidden="true">@g.Name[..1]</span>
+                        @if (g.Cover is not null)
+                        {
+                            <img src="@g.Cover" alt="" loading="lazy" />
+                        }
+                        @if (g.Profile is { } p)
+                        {
+                            <span class="mg-badge" title="@(p.Detail ?? "Dein Level")">Level @p.Level</span>
+                        }
+                        @if (g.IsEnabled)
+                        {
+                            <span class="mg-card__play" aria-hidden="true">@Html.Raw(Play)</span>
+                        }
+                        else
+                        {
+                            <span class="mg-card__off">Gerade abgeschaltet</span>
+                        }
+                    </span>
+                    @if (g.Icon is not null)
+                    {
+                        <span class="mg-card__icon"><img src="@g.Icon" alt="" loading="lazy" /></span>
+                    }
+                    <span class="mg-card__body">
+                        <h3 class="mg-card__title">@g.Name</h3>
+                        <span class="mg-card__text">@g.Tagline</span>
+                        <span class="mg-card__stats@(g.Stats.PlayersOnline > 0 ? " is-live" : "")">@g.StatsText</span>
+                    </span>
+                </a>
+            }
+        </section>
+    }
+
+    <section class="mg-apps" id="apps" aria-label="Apps">
+        <div class="mg-tile">
+            <h2>Für Windows</h2>
+            <p>Offline gegen Bots, online gegen alle auf diesem Server.</p>
+        </div>
+        <div class="mg-tile">
+            <h2>Fürs iPhone</h2>
+            <p>Die ersten Spiele gibt es jetzt auch als iPhone-App.</p>
+        </div>
+        <div class="mg-tile">
+            <h2>Server-Adresse</h2>
+            <p>In der App unter <b>Server</b> eintragen:</p>
+            <div class="mg-copy">
+                <code data-origin>@origin</code>
+                <button type="button" class="mg-btn mg-btn--small" data-copy="@origin">Kopieren</button>
+            </div>
+        </div>
     </section>
 </main>
-
-<footer class="mg-foot">
-    <span>@Model.Settings.Name · läuft mit MatGame</span>
-    <a href="/About">@AppInfo.Version</a>
-</footer>
 
 <div class="mg-overlay" id="mg-overlay-auth" data-overlay="auth" hidden="@(Model.OpenPanel is null or "profile")">
     <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, Model.Settings.GuestsAllowed, Model.FirstRun, Model.IdentityEnabled, Model.ReturnUrl, tab, !Model.FirstRun))" />
@@ -98,7 +153,7 @@
 {
     <div class="mg-overlay" data-overlay="profile" hidden="@(Model.OpenPanel != "profile")">
         <section class="mg-panel mg-profile" aria-labelledby="mg-profile-title">
-            <button type="button" class="mg-close" data-close aria-label="Schließen">×</button>
+            <button type="button" class="mg-close" data-close aria-label="Schließen"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
             <div class="mg-profile__head">
                 <span class="mg-avatar mg-avatar--lg" aria-hidden="true">@Ui.Initials(a.DisplayName)</span>
                 <div>

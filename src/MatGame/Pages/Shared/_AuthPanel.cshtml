@@ -3,12 +3,17 @@
 <section class="mg-panel mg-auth" id="mg-auth" data-return="@Model.ReturnUrl" aria-labelledby="mg-auth-title">
     @if (Model.Closable)
     {
-        <button type="button" class="mg-close" data-close aria-label="Schließen">×</button>
+        <button type="button" class="mg-close" data-close aria-label="Schließen"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg></button>
     }
+    <img class="mg-logo" src="~/img/logo-mark.svg" alt="" width="44" height="44" />
     <h2 class="mg-title" id="mg-auth-title">@(Model.FirstRun ? "Willkommen! Leg das erste Konto an" : "Mitspielen")</h2>
     @if (Model.FirstRun)
     {
         <p class="mg-note">Das erste Konto wird der Administrator dieses Servers.</p>
+    }
+    else
+    {
+        <p class="mg-note">Ein Konto für alle Spiele auf diesem Server.</p>
     }
 
     @if ((Model.FirstRun ? 0 : 1) + (Model.CanRegister ? 1 : 0) + (Model.Guests && !Model.FirstRun ? 1 : 0) > 1)
