@@ -48,7 +48,7 @@ body.mg-portal {
 
 /* ---- top bar ---- */
 .mg-top { position: sticky; top: 0; z-index: 5; background: rgba(13, 10, 23, 0.92); border-bottom: 1px solid var(--mg-line); backdrop-filter: blur(8px); }
-.mg-top__in { display: flex; align-items: center; gap: 24px; max-width: var(--mg-wide); margin: 0 auto; padding: 12px var(--mg-pad); }
+.mg-top__in { display: flex; align-items: center; gap: 24px; min-height: 68px; max-width: var(--mg-wide); margin: 0 auto; padding: 12px var(--mg-pad); }
 .mg-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--mg-white) !important; }
 .mg-brand img { flex: none; }
 .mg-brand__name { font: 800 19px/1 var(--mg-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -109,13 +109,13 @@ body.mg-portal {
 .mg-spot__name img { flex: none; width: 56px; height: 56px; object-fit: contain; border-radius: 14px; }
 .mg-spot__text { margin: 0; font-size: 17px; color: #d8d2ea; }
 .mg-spot__actions { display: flex; align-items: center; gap: 14px; margin-top: 8px; font-size: 14px; color: var(--mg-muted); }
-.mg-spot__dots { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 8px; }
+.mg-spot__dots { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 8px; padding: 7px 10px; background: rgba(13, 10, 23, 0.55); border-radius: 999px; backdrop-filter: blur(6px); }
 .mg-spot__dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: width 0.2s; }
 .mg-spot__dots button::before { content: ""; display: block; margin: -18px -6px; height: 44px; }
 .mg-spot__dots button[aria-current="true"] { width: 28px; background: var(--mg-white); }
 
 /* ---- the games ---- */
-.mg-head { display: flex; align-items: baseline; gap: 12px; margin: 48px 0 20px; }
+.mg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 48px 0 20px; }
 .mg-head h2 { margin: 0; font: 600 24px/1.2 var(--mg-display); }
 .mg-head span { font-weight: 600; color: var(--mg-muted); }
 .mg-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 32px 24px; }
@@ -151,7 +151,7 @@ a.mg-card:hover .mg-card__play, a.mg-card:focus-visible .mg-card__play { opacity
 /* ---- panels: sign-in, profile, the device page, about, errors ---- */
 .mg-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(9, 6, 18, 0.78); backdrop-filter: blur(6px); overflow-y: auto; }
 .mg-overlay[hidden] { display: none; }
-.mg-panel { position: relative; width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 32px; background: var(--mg-surface); border: 1px solid var(--mg-line-2); border-radius: var(--mg-radius); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.mg-panel { position: relative; width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 32px; background: var(--mg-surface); border: 1px solid var(--mg-line-2); border-radius: var(--mg-radius); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3); }
 .mg-profile { width: min(560px, 100%); }
 .mg-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; background: var(--mg-surface-2); border: 0; border-radius: 12px; color: var(--mg-text); cursor: pointer; }
 .mg-close svg { width: 14px; height: 14px; }
@@ -246,7 +246,9 @@ a.mg-card:hover .mg-card__play, a.mg-card:focus-visible .mg-card__play { opacity
   .mg-spot__actions .mg-btn--play { min-height: 48px; }
   .mg-spot__dots { top: 16px; right: 16px; bottom: auto; }
   .mg-head { margin: 28px 0 14px; }
+  .mg-head { flex-direction: column; }
   .mg-head h2 { font-size: 19px; }
+  .mg-top__in { min-height: 64px; }
   .mg-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
   .mg-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cover" "body"; gap: 8px; }
   .mg-card__cover { aspect-ratio: 16 / 10; border-radius: 12px; }

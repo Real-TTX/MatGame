@@ -131,7 +131,7 @@ for (const button of $$('[data-remove-device]')) {
 }
 
 // sign out; data-logout may name the page to go to afterwards (the device page: sign in with another account)
-for (const button of $('[data-logout]')) {
+for (const button of $$('[data-logout]')) {
     button.addEventListener('click', async () => {
         const next = button.dataset.logout;
         try {
