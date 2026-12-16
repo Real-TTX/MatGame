@@ -7,7 +7,7 @@ public struct ShellOptions {
     public var gameId: String
     /// The name of the game.
     public var title: String
-    /// The master the app plays against at first start (`https://games.rltx.de`); nil = offline until the player adds one.
+    /// The master the app plays against at first start (`https://games.matcloud.info`); nil = offline until the player adds one.
     public var defaultServer: String?
     /// True: the app plays only against `defaultServer` (Info.plist `MatGameFixedServer`): the game shows no server choice and signs in by itself.
     public var fixedServer: Bool

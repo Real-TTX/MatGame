@@ -66,6 +66,7 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         content.add(relay, name: "matgame")
         content.add(relay, name: "matgameLog")
         content.addUserScript(WKUserScript(source: Self.pageScript(origin: options.origin), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        content.addUserScript(WKUserScript(source: Self.noZoomScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 
         webView = WKWebView(frame: view.bounds, configuration: configuration)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -76,6 +77,10 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsLinkPreview = false
+        // a game never zooms: fast taps on the touch controls are no double tap, two fingers on the screen no pinch
+        webView.scrollView.minimumZoomScale = 1
+        webView.scrollView.maximumZoomScale = 1
+        webView.scrollView.bouncesZoom = false
         webView.allowsBackForwardNavigationGestures = false
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -152,6 +157,11 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         webView.load(URLRequest(url: options.startURL))
     }
 
+    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.setZoomScale(1, animated: false)
+    }
+
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         ShellLog.write("navigation failed: \(error.localizedDescription)")
     }
@@ -160,6 +170,19 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         guard ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return }
         UIApplication.shared.open(url)
     }
+
+    /// The page's viewport without zoom (WKWebView keeps to user-scalable=no) and no double-tap zoom anywhere (touch-action on the root).
+    static let noZoomScript = """
+    (() => {
+        let meta = document.querySelector('meta[name=viewport]');
+        if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
+        const keep = (meta.content || 'width=device-width, initial-scale=1').split(',').map(p => p.trim()).filter(p => p && !/^(maximum-scale|minimum-scale|user-scalable)=/.test(p));
+        meta.content = [...keep, 'minimum-scale=1', 'maximum-scale=1', 'user-scalable=no'].join(', ');
+        const style = document.createElement('style');
+        style.textContent = 'html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }';
+        document.head.appendChild(style);
+    })();
+    """
 
     /// The bridge object of sdk/js/host.js (`window.MatGameBridge.postMessage(json)`) and, so the shell's log shows the page's errors,
     /// console.error, uncaught errors and rejected promises.
@@ -173,6 +196,7 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
                 console.error = (...args) => { log(args.map(a => a instanceof Error ? a.stack || a.message : typeof a === 'string' ? a : JSON.stringify(a)).join(' ')); error(...args); };
                 window.addEventListener('error', e => log(`${e.message} (${e.filename}:${e.lineno})`));
                 window.addEventListener('unhandledrejection', e => log(`unhandled: ${e.reason?.stack || e.reason}`));
+                window.visualViewport?.addEventListener('resize', () => { if (Math.abs(visualViewport.scale - 1) > .01) log(`zoomed: ${visualViewport.scale.toFixed(2)}`); });
                 window.addEventListener('load', () => log(`loaded: secure=${window.isSecureContext} gamepads=${'getGamepads' in navigator} webgl2=${!!document.createElement('canvas').getContext('webgl2')} ${innerWidth}x${innerHeight}@${devicePixelRatio}`));
             })();
         }
