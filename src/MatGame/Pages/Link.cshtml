@@ -36,7 +36,7 @@
     }
     else if (!me.IsSignedIn)
     {
-        <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, false, Model.FirstRun, Model.IdentityEnabled, back, Model.FirstRun ? "register" : "login", Closable: false))" />
+        <partial name="_AuthPanel" model="@(new AuthPanelModel(Model.CanRegister, false, Model.FirstRun, Model.IdentityEnabled, back, Model.FirstRun ? "register" : "login", Closable: false, MatCloud: Model.Settings.MatCloud is not null))" />
     }
     else
     {

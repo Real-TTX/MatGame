@@ -29,6 +29,10 @@
                             {
                                 <span class="mat-pill mat-pill--info">MatIdentity</span>
                             }
+                            @if (a.Cloud)
+                            {
+                                <span class="mat-pill mat-pill--info">MatCloud</span>
+                            }
                         </td>
                         <td data-label="Status">@if (a.IsActive) { <span class="mat-pill mat-pill--ok">Aktiv</span> } else { <span class="mat-pill mat-pill--error">Gesperrt</span> }</td>
                         <td data-label="Geräte" class="mat-num mat-mono mat-hide-sm">@a.Devices</td>

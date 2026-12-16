@@ -18,7 +18,7 @@ namespace MatGame.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("matgame")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -30,6 +30,13 @@ namespace MatGame.Data.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("CloudUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CloudUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("timestamp with time zone");
@@ -78,6 +85,10 @@ namespace MatGame.Data.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CloudUserId")
+                        .IsUnique()
+                        .HasFilter("\"CloudUserId\" IS NOT NULL");
 
                     b.HasIndex("IdentitySubject")
                         .IsUnique()

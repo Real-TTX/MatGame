@@ -107,6 +107,7 @@ public interface IGameModule
   - Registrierung, Anmeldung, Passwort-Mail über MatSMTP (optional).
   - **Gäste** spielen online ohne Konto: Ein Gast-Token gilt pro Gerät, der Name ist frei wählbar, es gibt keine Rangliste. Ein Gast kann später ein Konto daraus machen und behält dabei seinen Fortschritt.
   - Optional Anmeldung über **MatIdentity**.
+  - Anmeldung mit dem **MatCloud-Konto** (Standard `https://matcloud.info`, in den Einstellungen abschaltbar): über die Anmeldung im Browser der MatCloud, das Gerät meldet MatGame sofort wieder ab. Der **Spielername** bleibt MatGames eigener: Beim ersten Mal fragt das Portal danach (vorbelegt mit dem Namen aus MatCloud), im Profil ist er jederzeit änderbar. Bestehende Konten verbinden sich im Profil, Gäste werden so zu Konten (docs/PROTOCOL.md „Sign-in with MatCloud“).
 - **Geräte-Anmeldung** wie bei ThixClip und MatCloud:
   1. Die App zeigt einen Code und öffnet `/link`.
   2. Man meldet sich dort an und bestätigt.
@@ -272,6 +273,7 @@ Wie die Hülle arbeitet:
 - Apps mit **.NET MAUI**.
 - Offline mit eigener lokaler Level-Kurve.
 - Gäste immer offline und auf Wunsch des Admins auch online.
+- Anmeldung mit dem MatCloud-Konto (16.12.2026): eigener Spielername in MatGame, verknüpft über die Konto-Kennung der MatCloud (`AccountInfo.UserId`, MatCloud-Vertrag 1.36.0, App `matgame`).
 
 **Noch offen:**
 

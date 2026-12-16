@@ -16,6 +16,12 @@
         <p class="mg-note">Ein Konto für alle Spiele auf diesem Server.</p>
     }
 
+    @if (Model.MatCloud)
+    {
+        <partial name="_CloudButton" model="@("Mit MatCloud anmelden")" />
+        <p class="mg-or" data-cloud-or><span>oder</span></p>
+    }
+
     @if ((Model.FirstRun ? 0 : 1) + (Model.CanRegister ? 1 : 0) + (Model.Guests && !Model.FirstRun ? 1 : 0) > 1)
     {
     <div class="mg-tabs" role="tablist">
@@ -35,6 +41,8 @@
     }
 
     <form class="mg-form" data-form="login" data-api="/api/matgame/session/login" hidden="@(Model.Tab != "login")">
+        <p class="mg-note" data-cloud-hint hidden></p>
+        <input type="hidden" name="cloudAttempt" />
         <label class="mg-field"><span>Anmeldename</span><input name="loginName" autocomplete="username" required maxlength="60" /></label>
         <label class="mg-field"><span>Passwort</span><input name="password" type="password" autocomplete="current-password" required /></label>
         <p class="mg-error" role="alert" hidden></p>
@@ -63,6 +71,17 @@
             <label class="mg-field"><span>Wie sollen dich die anderen nennen?</span><input name="name" required minlength="2" maxlength="24" autocomplete="nickname" /></label>
             <p class="mg-error" role="alert" hidden></p>
             <button class="mg-btn mg-btn--primary mg-btn--wide" type="submit">Als Gast spielen</button>
+        </form>
+    }
+
+    @if (Model.MatCloud)
+    {
+        @* after the first sign-in with MatCloud: the player picks the name the others see (shown by js/portal.js) *@
+        <form class="mg-form" data-form="cloud-name" data-api="/api/matgame/account" data-method="PUT" hidden>
+            <p class="mg-ok">Angemeldet mit MatCloud.</p>
+            <label class="mg-field"><span>Wie willst du in den Spielen heißen?</span><input name="displayName" required minlength="2" maxlength="60" autocomplete="nickname" /><small>Diesen Namen sehen die anderen Spieler. Du kannst ihn im Profil jederzeit ändern.</small></label>
+            <p class="mg-error" role="alert" hidden></p>
+            <button class="mg-btn mg-btn--primary mg-btn--wide" type="submit">Los geht’s</button>
         </form>
     }
 </section>

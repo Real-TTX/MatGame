@@ -47,7 +47,14 @@ function open(name) {
     first?.focus();
 }
 
+// set once a panel signed the person in without leaving the page (the sign-in with MatCloud): closing it shows the page signed in
+let reloadOnClose = false;
+
 function closeAll() {
+    if (reloadOnClose) {
+        location.reload();
+        return;
+    }
     for (const overlay of $$('[data-overlay]')) {
         if (overlay.querySelector('[data-close]')) overlay.hidden = true;
     }
@@ -105,6 +112,7 @@ for (const form of $$('form[data-api]')) {
             if (form.dataset.done) {
                 toast(form.dataset.done);
                 form.reset();
+                if (form.dataset.reload) setTimeout(() => location.reload(), 900);
                 return;
             }
             const back = form.closest('[data-return]')?.dataset.return;
@@ -138,6 +146,123 @@ for (const button of $$('[data-logout]')) {
             await call('/api/matgame/session/logout', { body: {} });
         } finally {
             location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+        }
+    });
+}
+
+// ---------------------------------------------------------------- MatCloud
+
+// The sign-in with MatCloud: the server starts it and keeps MatCloud's secret; the page opens MatCloud's page with the code (a new tab, opened in the click so
+// no pop-up blocker stops it) and asks every few seconds until it is confirmed there. Signed in already, it connects the account.
+function goBack(root) {
+    const back = root.closest('[data-return]')?.dataset.return;
+    if (back) location.href = back;
+    else location.reload();
+}
+
+function afterCloud(box, answer) {
+    const panel = box.closest('.mg-auth');
+    if (answer.state === 'created' && panel) {
+        // a new account: the name the others see, prefilled with the name in MatCloud
+        reloadOnClose = true;
+        for (const part of $$('.mg-tabs, form[data-form], [data-cloud], [data-cloud-or], .mg-note', panel)) part.hidden = true;
+        const form = $('form[data-form="cloud-name"]', panel);
+        form.hidden = false;
+        const input = $('input[name="displayName"]', form);
+        input.value = answer.account?.name ?? '';
+        input.focus();
+        input.select();
+        return;
+    }
+    if (answer.state === 'password' && panel) {
+        // an account with the same name: its password once, then it is connected
+        $('.mg-tab[data-tab="login"]', panel)?.click();
+        const form = $('form[data-form="login"]', panel);
+        form.hidden = false;
+        $('input[name="loginName"]', form).value = answer.loginName;
+        $('input[name="cloudAttempt"]', form).value = answer.attempt;
+        const hint = $('[data-cloud-hint]', form);
+        hint.textContent = `Hier gibt es schon ein Konto „${answer.loginName}“. Gib einmal sein Passwort ein, dann ist es mit MatCloud verbunden.`;
+        hint.hidden = false;
+        $('input[name="password"]', form).focus();
+        return;
+    }
+    if (answer.state === 'connected') toast('Mit MatCloud verbunden.');
+    goBack(box);
+}
+
+for (const box of $$('[data-cloud]')) {
+    const start = $('[data-cloud-start]', box);
+    const wait = $('[data-cloud-wait]', box);
+    const error = $(':scope > .mg-error', box);
+    let attempt = null;
+    let timer = null;
+
+    const reset = message => {
+        clearTimeout(timer);
+        attempt = null;
+        wait.hidden = true;
+        start.hidden = false;
+        start.removeAttribute('disabled');
+        error.hidden = !message;
+        error.textContent = message ?? '';
+    };
+
+    const poll = async (interval, failures = 0) => {
+        if (!attempt) return;
+        try {
+            const answer = await call('/api/matgame/session/matcloud/poll', { body: { attempt } });
+            if (answer.state === 'pending') {
+                timer = setTimeout(() => poll(interval), interval);
+                return;
+            }
+            if (answer.state === 'denied' || answer.state === 'expired') {
+                reset(answer.error);
+                return;
+            }
+            const done = attempt;
+            reset();
+            afterCloud(box, { ...answer, attempt: done });
+        } catch (e) {
+            // a broken line: a few more tries; a refusal of the server: its message
+            if ((e instanceof TypeError || /^Fehler 5/.test(e.message)) && failures < 3) timer = setTimeout(() => poll(interval, failures + 1), interval * 2);
+            else reset(e.message);
+        }
+    };
+
+    start.addEventListener('click', async () => {
+        start.setAttribute('disabled', '');
+        error.hidden = true;
+        const tab = window.open('', '_blank');
+        try {
+            const started = await call('/api/matgame/session/matcloud', { body: {} });
+            attempt = started.attempt;
+            $('[data-cloud-code]', box).textContent = started.code;
+            const link = $('[data-cloud-open]', box);
+            link.href = started.url;
+            if (tab) {
+                tab.opener = null;
+                tab.location.href = started.url;
+            }
+            start.hidden = true;
+            wait.hidden = false;
+            timer = setTimeout(() => poll(started.interval * 1000), started.interval * 1000);
+        } catch (e) {
+            tab?.close();
+            reset(e.message);
+        }
+    });
+
+    $('[data-cloud-cancel]', box).addEventListener('click', () => reset());
+}
+
+for (const button of $$('[data-cloud-disconnect]')) {
+    button.addEventListener('click', async () => {
+        try {
+            await call('/api/matgame/account/matcloud', { method: 'DELETE' });
+            location.reload();
+        } catch (error) {
+            toast(error.message);
         }
     });
 }

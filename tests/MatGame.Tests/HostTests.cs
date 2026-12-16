@@ -9,6 +9,7 @@ using MatGame.Tests.SampleGame;
 using MatGame.Web;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -68,6 +69,8 @@ public sealed class HostTests : IDisposable
     private readonly TestDatabase database = new();
     private readonly string data = Path.Combine(Path.GetTempPath(), "matgame-tests", Guid.NewGuid().ToString("N"));
     private readonly WebApplicationFactory<Program>? app;
+    private readonly FakeCloud cloud = new();
+    private string? lastAttempt;
 
     public HostTests()
     {
@@ -81,6 +84,7 @@ public sealed class HostTests : IDisposable
             b.UseEnvironment("Testing");
             b.UseSetting("MATGAME_DB", database.ConnectionString);
             b.UseSetting("DataDirectory", data);
+            b.ConfigureTestServices(s => s.AddHttpClient(CloudSignIn.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => cloud));
         });
     }
 
@@ -425,6 +429,119 @@ public sealed class HostTests : IDisposable
         Assert.Equal(empty.GetRawText(), (await player.GetFromJsonAsync<JsonElement>(endpoint)).GetRawText());
     }
 
+    /// <summary>Starts the sign-in with MatCloud in the browser, lets <paramref name="person"/> confirm it in the fake MatCloud and polls until it is decided.</summary>
+    private async Task<JsonElement> SignInWithCloudAsync(HttpClient browser, CloudPerson person)
+    {
+        var start = await browser.PostAsJsonAsync("/api/matgame/session/matcloud", new { });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var started = await start.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ABCD-EFGH", started.GetProperty("code").GetString());
+        Assert.StartsWith("https://cloud.test/Connect?code=", started.GetProperty("url").GetString(), StringComparison.Ordinal);
+        Assert.Equal("matgame", cloud.LastApp);
+
+        var attempt = lastAttempt = started.GetProperty("attempt").GetString();
+        var pending = await (await browser.PostAsJsonAsync("/api/matgame/session/matcloud/poll", new { attempt })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("pending", pending.GetProperty("state").GetString());
+
+        cloud.Approve(person);
+        var answer = await (await browser.PostAsJsonAsync("/api/matgame/session/matcloud/poll", new { attempt })).Content.ReadFromJsonAsync<JsonElement>();
+        if (answer.TryGetProperty("antiforgery", out var token))
+        {
+            browser.DefaultRequestHeaders.Remove("RequestVerificationToken");
+            browser.DefaultRequestHeaders.Add("RequestVerificationToken", token.GetString());
+        }
+
+        return answer;
+    }
+
+    [Fact]
+    public async Task A_new_player_signs_in_with_MatCloud_picks_a_name_and_comes_back_to_the_same_account()
+    {
+        if (app is null)
+        {
+            return;
+        }
+
+        var browser = await WithAntiforgeryAsync(Browser());
+        Assert.True((await browser.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("matcloud").GetBoolean());
+        var answer = await SignInWithCloudAsync(browser, new CloudPerson(41, "Anna", "Anna Beispiel"));
+        Assert.Equal("created", answer.GetProperty("state").GetString());
+        Assert.Equal("Anna Beispiel", answer.GetProperty("account").GetProperty("name").GetString());
+        Assert.Equal(1, cloud.Logouts);   // MatGame keeps no device in MatCloud
+
+        Assert.Equal(HttpStatusCode.OK, (await browser.PutAsJsonAsync("/api/matgame/account", new { displayName = "Hasenkönigin" })).StatusCode);
+        var session = await browser.GetFromJsonAsync<JsonElement>("/api/matgame/session");
+        Assert.Equal("Hasenkönigin", session.GetProperty("account").GetProperty("name").GetString());
+        Assert.Equal("anna", session.GetProperty("account").GetProperty("loginName").GetString());
+        var id = session.GetProperty("account").GetProperty("id").GetInt64();
+
+        // a cloud-only account cannot cut its only way in
+        var cut = await browser.DeleteAsync("/api/matgame/account/matcloud");
+        Assert.Equal(HttpStatusCode.BadRequest, cut.StatusCode);
+
+        // another browser, same MatCloud account (renamed there meanwhile): the same player
+        var again = await SignInWithCloudAsync(await WithAntiforgeryAsync(Browser()), new CloudPerson(41, "anna.b", "Anna Beispiel"));
+        Assert.Equal("signedIn", again.GetProperty("state").GetString());
+        Assert.Equal(id, again.GetProperty("account").GetProperty("id").GetInt64());
+        Assert.Equal("Hasenkönigin", again.GetProperty("account").GetProperty("name").GetString());
+
+        // refused in MatCloud
+        var refused = await WithAntiforgeryAsync(Browser());
+        var start = await (await refused.PostAsJsonAsync("/api/matgame/session/matcloud", new { })).Content.ReadFromJsonAsync<JsonElement>();
+        cloud.Deny();
+        var denied = await (await refused.PostAsJsonAsync("/api/matgame/session/matcloud/poll", new { attempt = start.GetProperty("attempt").GetString() })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("denied", denied.GetProperty("state").GetString());
+        Assert.False((await refused.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("signedIn").GetBoolean());
+    }
+
+    [Fact]
+    public async Task An_account_connects_MatCloud_and_one_with_the_same_name_proves_its_password_first()
+    {
+        if (app is null)
+        {
+            return;
+        }
+
+        // signed in: the sign-in with MatCloud connects the account
+        var chef = await SignedInBrowserAsync("chef", register: true);
+        var chefId = (await chef.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("account").GetProperty("id").GetInt64();
+        var connected = await SignInWithCloudAsync(chef, new CloudPerson(7, "boss", "Boss"));
+        Assert.Equal("connected", connected.GetProperty("state").GetString());
+        Assert.Equal(chefId, connected.GetProperty("account").GetProperty("id").GetInt64());
+        var viaCloud = await SignInWithCloudAsync(await WithAntiforgeryAsync(Browser()), new CloudPerson(7, "boss", "Boss"));
+        Assert.Equal(chefId, viaCloud.GetProperty("account").GetProperty("id").GetInt64());
+
+        // another account cannot take the same MatCloud account
+        var bert = await SignedInBrowserAsync("bert", register: true);
+        var bertId = (await bert.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("account").GetProperty("id").GetInt64();
+        var start = await (await bert.PostAsJsonAsync("/api/matgame/session/matcloud", new { })).Content.ReadFromJsonAsync<JsonElement>();
+        cloud.Approve(new CloudPerson(7, "boss", "Boss"));
+        var taken = await bert.PostAsJsonAsync("/api/matgame/session/matcloud/poll", new { attempt = start.GetProperty("attempt").GetString() });
+        Assert.Equal(HttpStatusCode.BadRequest, taken.StatusCode);
+
+        // a MatCloud account named like a local one: never connected by the name alone
+        var stranger = await WithAntiforgeryAsync(Browser());
+        var answer = await SignInWithCloudAsync(stranger, new CloudPerson(9, "bert", "Bert"));
+        Assert.Equal("password", answer.GetProperty("state").GetString());
+        Assert.Equal("bert", answer.GetProperty("loginName").GetString());
+        Assert.False((await stranger.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("signedIn").GetBoolean());
+        var attempt = lastAttempt;
+
+        var wrong = await stranger.PostAsJsonAsync("/api/matgame/session/login", new { loginName = "bert", password = "falsch123", cloudAttempt = attempt });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        var login = await stranger.PostAsJsonAsync("/api/matgame/session/login", new { loginName = "bert", password = "geheim123", cloudAttempt = attempt });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var bertViaCloud = await SignInWithCloudAsync(await WithAntiforgeryAsync(Browser()), new CloudPerson(9, "bert", "Bert"));
+        Assert.Equal("signedIn", bertViaCloud.GetProperty("state").GetString());
+        Assert.Equal(bertId, bertViaCloud.GetProperty("account").GetProperty("id").GetInt64());
+
+        // with a password left, the account may cut MatCloud off again
+        Assert.Equal(HttpStatusCode.NoContent, (await chef.DeleteAsync("/api/matgame/account/matcloud")).StatusCode);
+        var fresh = await SignInWithCloudAsync(await WithAntiforgeryAsync(Browser()), new CloudPerson(7, "boss", "Boss"));
+        Assert.Equal("created", fresh.GetProperty("state").GetString());
+        Assert.NotEqual(chefId, fresh.GetProperty("account").GetProperty("id").GetInt64());
+    }
+
     [Fact]
     public async Task The_portal_and_the_platform_contract_answer()
     {
@@ -447,4 +564,65 @@ public sealed class HostTests : IDisposable
         var games = await Browser().GetFromJsonAsync<JsonElement>("/api/matgame/games");
         Assert.Equal(2, games.EnumerateArray().Single(g => g.GetProperty("id").GetString() == "sample").GetProperty("stats").GetProperty("playersOnline").GetInt32());
     }
+}
+
+/// <summary>
+/// A MatCloud for the tests (MatCloud contract 1.36.0, only the sign-in in the browser): one sign-in at a time, confirmed or refused by the test, the device
+/// signed out by MatGame counted.
+/// </summary>
+public sealed class FakeCloud : HttpMessageHandler
+{
+    private CloudPerson? approved;
+    private bool denied;
+
+    public string? LastApp { get; private set; }
+
+    public int Logouts { get; private set; }
+
+    public void Approve(CloudPerson person) => (approved, denied) = (person, false);
+
+    public void Deny() => (approved, denied) = (null, true);
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Assert.Equal("1", request.Headers.GetValues("X-MatCloud-Protocol").Single());
+        switch (request.RequestUri!.AbsolutePath)
+        {
+            case "/api/v1/devices/link":
+                var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
+                LastApp = body.GetProperty("app").GetString();
+                (approved, denied) = (null, false);
+                return JsonContent(new { code = "ABCD-EFGH", verificationUrl = "https://cloud.test/Connect?code=ABCD-EFGH", pollToken = Guid.NewGuid().ToString("D"), expiresInSeconds = 600, intervalSeconds = 2 });
+            case "/api/v1/devices/link/poll":
+                if (denied)
+                {
+                    return JsonContent(new { state = "Denied" });
+                }
+
+                if (approved is not { } person)
+                {
+                    return JsonContent(new { state = "Pending" });
+                }
+
+                approved = null;
+                return JsonContent(new
+                {
+                    state = "Approved",
+                    login = new
+                    {
+                        token = Guid.NewGuid().ToString("D"),
+                        deviceId = 1,
+                        account = new { userName = person.UserName, displayName = person.DisplayName, deviceName = "MatGame", app = "matgame", serverVersion = "test", userId = person.UserId },
+                    },
+                });
+            case "/api/v1/devices/logout":
+                Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+                Logouts++;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            default:
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+    }
+
+    private static HttpResponseMessage JsonContent(object value) => new(HttpStatusCode.OK) { Content = System.Net.Http.Json.JsonContent.Create(value) };
 }

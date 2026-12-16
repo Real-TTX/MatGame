@@ -63,6 +63,7 @@
                         <dl class="mat-kv">
                             <dt>Art</dt><dd>@(c.IsGuest ? "Gast" : c.IsAdmin ? "Administrator" : "Spieler")</dd>
                             <dt>MatIdentity</dt><dd>@(c.IdentitySubject is null ? "nicht verknüpft" : "verknüpft")</dd>
+                            <dt>MatCloud</dt><dd>@(c.CloudUserId is null ? "nicht verbunden" : $"verbunden ({c.CloudUserName})")</dd>
                             <dt>Letzte Anmeldung</dt><dd class="mat-mono">@Ui.Stamp(c.LastLoginDate)</dd>
                             <dt>Angelegt</dt><dd class="mat-mono">@Ui.Stamp(c.CreateDate)</dd>
                             <dt>Geändert</dt><dd class="mat-mono">@Ui.Stamp(c.UpdateDate)</dd>

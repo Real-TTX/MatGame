@@ -71,8 +71,9 @@ src/MatGame             the host
   Games.cs              the compiled-in games (#if GAME_<ID> from MatGame.csproj / MatGameGames) + Games.Extra for tests
   Data/                 Entities (Account, Device, DeviceLink, Setting, GameSetting), AppDbContext (schema matgame), Migrations
   Business/             Common (Actor, Guard, ListRequest), AccountLogic (register, sign-in, guests, upgrade, admin, import, MatIdentity), DeviceLogic (tokens, device link),
-                        SettingLogic (name, registration, guests, moved), GameLogic (on/off, min client), AdminLogic
+                        SettingLogic (name, registration, guests, moved, MatCloud), GameLogic (on/off, min client), AdminLogic; AccountLogic.CloudSignInAsync = the sign-in with MatCloud
   Web/                  Identity (schemes, DeviceTokenHandler), GameHost (modules, environments, states cache, GameGate middleware: off/426), HostApi (/api/matgame),
+                        CloudSignIn (the sign-in with a MatCloud account: MatCloud's device link from the server, app id matgame, docs/PROTOCOL.md "Sign-in with MatCloud"),
                         Discovery, Services (AppInfo, HealthCheck, Assets sprite incl. <game>/img/admin-icons.svg, HostGameAccounts, Housekeeping, SecurityHeaders)
   Platform/             MatGamePlatform (definition, state, configure, actions, health), MatGameIdentityUsers
   Pages/                portal (Index, Link, Account/Login|Logout|Denied, About, Error, Shared/_PortalLayout, _AuthPanel), Admin (Index, Accounts, Devices, Games, Settings),

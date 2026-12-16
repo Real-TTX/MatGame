@@ -14,7 +14,10 @@ namespace MatGame.Web;
 /// </summary>
 public static class HostApi
 {
-    public sealed record LoginRequest(string? LoginName, string? Password, DeviceInfo? Device = null);
+    /// <summary><see cref="CloudAttempt"/>: a confirmed sign-in with MatCloud whose account has this login name: it is connected after the password.</summary>
+    public sealed record LoginRequest(string? LoginName, string? Password, DeviceInfo? Device = null, string? CloudAttempt = null);
+
+    public sealed record CloudPollRequest(string? Attempt);
 
     public sealed record RegisterRequest(string? DisplayName, string? LoginName, string? Password, DeviceInfo? Device = null);
 
@@ -42,9 +45,25 @@ public static class HostApi
             var account = await AccountLogic.SignInAsync(db, body.LoginName, body.Password)
                           ?? throw new BusinessException("Anmeldename oder Passwort stimmen nicht.", "LoginName");
             await LinkPendingIdentityAsync(http, db, account);
+            if (http.RequestServices.GetRequiredService<CloudSignIn>().Take(body.CloudAttempt) is { } person)
+            {
+                await AccountLogic.ConnectCloudAsync(db, account.Id, person);
+            }
+
             await Identity.SignInAsync(http, account);
             return await SessionAsync(http, db, af);
         }).RequireRateLimiting(RateLimits.SignIn);
+
+        // ---- the sign-in with MatCloud (docs/PROTOCOL.md "Sign-in with MatCloud"): signed in, it connects the account ----
+        api.MapPost("/session/matcloud", async (HttpContext http, AppDbContext db, CloudSignIn cloud) =>
+        {
+            var settings = await SettingLogic.GetAsync(db);
+            var cloudUrl = settings.MatCloud ?? throw new BusinessException("Die Anmeldung mit MatCloud ist auf diesem Server aus.");
+            var me = Identity.ToActor(http.User);
+            var started = await cloud.StartAsync(cloudUrl, $"{settings.Name} · {http.Request.Host.Host}", me.IsSignedIn ? me.AccountId : null, http.RequestAborted);
+            return Results.Ok(new { attempt = started.Attempt, code = started.Code, url = started.Url, interval = started.IntervalSeconds });
+        }).RequireRateLimiting(RateLimits.SignIn);
+        api.MapPost("/session/matcloud/poll", CloudPollAsync).RequireRateLimiting(RateLimits.Device);
         api.MapPost("/session/register", async (RegisterRequest body, HttpContext http, AppDbContext db, IAntiforgery af) =>
         {
             var account = await AccountLogic.RegisterAsync(db, body.DisplayName, body.LoginName, body.Password);
@@ -84,6 +103,11 @@ public static class HostApi
             }
 
             return await SessionAsync(http, db, af);
+        });
+        api.MapDelete("/account/matcloud", async (HttpContext http, AppDbContext db) =>
+        {
+            await AccountLogic.DisconnectCloudAsync(db, Me(http));
+            return Results.NoContent();
         });
         api.MapPost("/account/password", async (PasswordRequest body, HttpContext http, AppDbContext db) =>
         {
@@ -204,8 +228,60 @@ public static class HostApi
             canRegister = await AccountLogic.CanRegisterAsync(db),
             guests = settings.GuestsAllowed,
             firstRun = !await AccountLogic.HasAnyAsync(db),
+            matcloud = settings.MatCloud is not null,
             antiforgery,
             server = new { name = settings.Name, version = AppInfo.Version },
+        });
+    }
+
+    /// <summary>
+    /// Asks MatCloud whether the code was confirmed. Confirmed: the connected account signs in, a new one is made (<c>created</c>: the page asks for the player
+    /// name next), the signed-in account is connected (<c>connected</c>), or an account with the same name wants its password first (<c>password</c>).
+    /// </summary>
+    private static async Task<IResult> CloudPollAsync(CloudPollRequest body, HttpContext http, AppDbContext db, IAntiforgery af, CloudSignIn cloud)
+    {
+        var polled = await cloud.PollAsync(body.Attempt, http.RequestAborted);
+        switch (polled.State)
+        {
+            case CloudSignIn.State.Pending:
+                return Results.Ok(new { state = "pending" });
+            case CloudSignIn.State.Denied:
+                return Results.Ok(new { state = "denied", error = "Die Anmeldung wurde in MatCloud abgelehnt." });
+            case CloudSignIn.State.Expired:
+                return Results.Ok(new { state = "expired", error = "Die Anmeldung ist abgelaufen. Bitte noch einmal." });
+        }
+
+        var me = Identity.ToActor(http.User);
+        if (polled.AccountId is { } starter && starter != me.AccountId)
+        {
+            cloud.Forget(body.Attempt!);
+            throw new BusinessException("Du bist inzwischen mit einem anderen Konto angemeldet. Bitte noch einmal.");
+        }
+
+        CloudSignInResult result;
+        try
+        {
+            result = await AccountLogic.CloudSignInAsync(db, polled.AccountId is null ? Actor.Anonymous : me, polled.Person!);
+        }
+        catch (BusinessException)
+        {
+            cloud.Forget(body.Attempt!);
+            throw;
+        }
+
+        if (result.Kind == CloudSignInKind.NeedsPassword)
+        {
+            return Results.Ok(new { state = "password", loginName = result.LoginName });
+        }
+
+        cloud.Forget(body.Attempt!);
+        var account = result.Account!;
+        await Identity.SignInAsync(http, account);
+        return Results.Ok(new
+        {
+            state = result.Kind switch { CloudSignInKind.Created => "created", CloudSignInKind.Connected => "connected", _ => "signedIn" },
+            account = AccountJson(account),
+            antiforgery = af.GetAndStoreTokens(http).RequestToken,
         });
     }
 
