@@ -104,6 +104,18 @@ public static class HostApi
 
             return await SessionAsync(http, db, af);
         });
+        api.MapDelete("/account", async (HttpContext http, AppDbContext db, GameHost games) =>
+        {
+            var me = Me(http);
+            await AccountLogic.DeleteOwnAsync(db, me);
+            await games.AccountDeletedAsync(http.RequestServices, me.AccountId, http.RequestAborted);
+            if (!http.User.IsDevice())
+            {
+                await Identity.SignOutAsync(http);
+            }
+
+            return Results.NoContent();
+        });
         api.MapDelete("/account/matcloud", async (HttpContext http, AppDbContext db) =>
         {
             await AccountLogic.DisconnectCloudAsync(db, Me(http));

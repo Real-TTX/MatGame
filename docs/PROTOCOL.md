@@ -63,6 +63,7 @@ Account in every answer: `{ id, name, loginName, isAdmin, isGuest }`.
 | `POST /account/upgrade` | `{ displayName, loginName, password }` | session (the guest becomes an account, same id) |
 | `PUT /account` | `{ displayName }` | session |
 | `POST /account/password` | `{ currentPassword, newPassword }` | `{ ok }` (without a password yet – an account of MatCloud – `currentPassword` is not asked) |
+| `DELETE /account` | – | `204` (the player deletes the own account or guest, with the progress in every game and all devices; `400` for an administrator) |
 | `DELETE /account/matcloud` | – | `204` (disconnects MatCloud; `400` while it is the only way to sign in) |
 | `GET /account/devices` | – | `[{ id, name, platform, game, createDate, lastUsedDate, current }]` |
 | `DELETE /account/devices/{id}` | – | `{ ok }` (signs the device out) |

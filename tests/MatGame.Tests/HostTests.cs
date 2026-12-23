@@ -429,6 +429,35 @@ public sealed class HostTests : IDisposable
         Assert.Equal(empty.GetRawText(), (await player.GetFromJsonAsync<JsonElement>(endpoint)).GetRawText());
     }
 
+    [Fact]
+    public async Task A_player_deletes_the_own_account()
+    {
+        if (TestDatabase.Server is null)
+        {
+            return;
+        }
+
+        using var admin = await SignedInBrowserAsync("chef", register: true);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync("/api/matgame/account")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await (await WithAntiforgeryAsync(Browser())).DeleteAsync("/api/matgame/account")).StatusCode);
+
+        // in the browser: signed out at once, and the name is free again
+        using var player = await SignedInBrowserAsync("jules", register: true);
+        Assert.Equal(HttpStatusCode.NoContent, (await player.DeleteAsync("/api/matgame/account")).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await player.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("account").ValueKind);
+        using var again = await WithAntiforgeryAsync(Browser());
+        Assert.Equal(HttpStatusCode.BadRequest, (await again.PostAsJsonAsync("/api/matgame/session/login", new { loginName = "jules", password = "geheim123" })).StatusCode);
+        using var next = await SignedInBrowserAsync("jules", register: true);
+
+        // in an app: the token is worth nothing any more
+        var signedIn = await App().PostAsJsonAsync("/api/matgame/token/register",
+            new { displayName = "Fuchs", loginName = "fuchs", password = "geheim123", device = new { name = "iPhone", platform = "ios" } });
+        var token = (await signedIn.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
+        using var app1 = App(token);
+        Assert.Equal(HttpStatusCode.NoContent, (await app1.DeleteAsync("/api/matgame/account")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app1.DeleteAsync("/api/matgame/account")).StatusCode);
+    }
+
     /// <summary>Starts the sign-in with MatCloud in the browser, lets <paramref name="person"/> confirm it in the fake MatCloud and polls until it is decided.</summary>
     private async Task<JsonElement> SignInWithCloudAsync(HttpClient browser, CloudPerson person)
     {

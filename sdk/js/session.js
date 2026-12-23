@@ -169,6 +169,13 @@ export class Session {
         return this;
     }
 
+    /** Deletes the account (or the guest) with its progress in every game. Cannot be undone: ask the player before. */
+    async deleteAccount() {
+        await this.fetch('/api/matgame/account', { method: 'DELETE' });
+        if (host.isApp) await this.forget();
+        else await this.refresh();
+    }
+
     async logout() {
         try {
             if (host.isApp) await this.fetch('/api/matgame/token/revoke', { method: 'POST', body: {} });

@@ -292,8 +292,30 @@ public static partial class AccountLogic
             throw new BusinessException("Das eigene Konto lässt sich hier nicht löschen.");
         }
 
+        await RemoveAsync(db, actor, id, ct);
+    }
+
+    /// <summary>
+    /// The player deletes the own account or guest, in the profile or in a game (the App Store wants it inside the app). An administrator is deleted by another one, so a
+    /// master never loses its last. The games are told by the caller.
+    /// </summary>
+    public static async Task DeleteOwnAsync(AppDbContext db, Actor actor, CancellationToken ct = default)
+    {
+        Guard.SignedIn(actor);
+        if (actor.IsAdmin)
+        {
+            throw new BusinessException("Ein Administrator kann sein Konto nicht selbst löschen. Das macht ein anderer Administrator.");
+        }
+
+        await RemoveAsync(db, actor, actor.AccountId, ct);
+    }
+
+    private static async Task RemoveAsync(AppDbContext db, Actor actor, long id, CancellationToken ct)
+    {
         var account = await Alive(db).FirstOrDefaultAsync(a => a.Id == id, ct) ?? throw new BusinessException("Dieses Konto gibt es nicht mehr.");
         account.UpdateState = UpdateState.Deleted;
+        account.DisplayName = "Gelöscht";
+        account.PasswordHash = string.Empty;
         account.IsActive = false;
         account.LoginName = $"deleted-{account.Id}-{account.LoginName}";
         if (account.LoginName.Length > 60)
