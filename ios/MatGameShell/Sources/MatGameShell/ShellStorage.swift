@@ -12,15 +12,37 @@ public final class ShellStorage {
     private let file: URL
     private let secrets: SecretStore
     private var values: [String: String]
+    private var unreadable = false
     private let lock = NSLock()
 
     public init(directory: URL, secrets: SecretStore) {
         file = directory.appendingPathComponent("storage.json")
         self.secrets = secrets
-        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: String].self, from: data) {
-            values = saved
-        } else {
+        do {
+            values = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))
+        } catch {
+            let failure = error as NSError
+            unreadable = !(failure.domain == NSCocoaErrorDomain && failure.code == NSFileReadNoSuchFileError)
             values = [:]
+        }
+    }
+
+    func checkReadable() throws {
+        if unreadable { throw BridgeError("Spielstand nicht lesbar. Bitte starte die App neu.", status: 500) }
+    }
+
+    /// For shops, neither acknowledge a failed write nor let an unreadable wallet be replaced.
+    func commit(_ key: String, _ value: String?) throws {
+        try checkReadable()
+        lock.lock(); defer { lock.unlock() }
+        var saved = values
+        saved[key] = value
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(saved).write(to: file, options: [.atomic])
+            values = saved
+        } catch {
+            throw BridgeError("Speichern fehlgeschlagen. Prüfe den freien Speicherplatz.", status: 500)
         }
     }
 

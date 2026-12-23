@@ -116,7 +116,7 @@ export class LocalTransport {
         const answer = this.local
             ? await this.local.request(method, path, body ?? null)
             : await host.call('local', 'request', method, path, body ?? null);
-        if (answer.status >= 400) throw new ApiError(answer.body?.error ?? `Fehler ${answer.status}`, answer.status, answer.body);
+        if (answer.status >= 400) throw new ApiError(answer.body?.error ?? 'Das hat nicht geklappt.', answer.status, answer.body);
         return answer.body;
     }
 

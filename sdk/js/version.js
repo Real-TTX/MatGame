@@ -23,7 +23,7 @@ export function versionQuery(info) {
     return `mgp=${PROTOCOL}&mgc=${encodeURIComponent(clientId(info))}`;
 }
 
-/** True for the answer "this app is too old / does not fit" (HTTP 426). */
+/** True for the answer "this app is too old / does not fit" (HTTP 426), also when a hub gave it: SignalR keeps nothing of an answer but its text. */
 export function isUpdateError(error) {
-    return error?.status === 426 || error?.update === true;
+    return error?.status === 426 || error?.update === true || /Status code '426'/.test(error?.message);
 }

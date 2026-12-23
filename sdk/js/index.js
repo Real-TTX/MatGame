@@ -32,10 +32,12 @@ export async function connect({ game, base = `/${game}` }) {
         let entry = { id: game, path: base };
         if (host.isApp) {
             discovery = await servers.discover(server);
+            // a master that moved: the sign-in is stored for its new address now
+            session.server = discovery.url;
             entry = servers.gameOf(discovery, game);
             if (!entry) {
                 status.set('offline', 'Dieser Server hat das Spiel nicht.');
-                return { info, server, session, discovery, entry: null, problem: new Error('Dieser Server hat das Spiel nicht.') };
+                return { info, server: session.server, session, discovery, entry: null, problem: new Error('Dieser Server hat das Spiel nicht.') };
             }
         }
         await session.refresh();
@@ -43,6 +45,6 @@ export async function connect({ game, base = `/${game}` }) {
         return { info, server: session.server, session, discovery, entry, problem: null };
     } catch (error) {
         status.set(isUpdateError(error) ? 'update' : 'offline', error.message);
-        return { info, server, session, discovery: null, entry: null, problem: error };
+        return { info, server: session.server, session, discovery: null, entry: null, problem: error };
     }
 }

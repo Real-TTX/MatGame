@@ -1,12 +1,21 @@
 import Foundation
 import UIKit
 
+/// Optional StoreKit adapter supplied by the app. Product IDs and delivery stay with that game.
+public protocol GameStore: AnyObject {
+    var onChange: (() -> Void)? { get set }
+    /// The page shows the `localizedDescription` of an error: it is a sentence for the player, never one of StoreKit or GameKit.
+    @MainActor func call(_ method: String, arguments: [String]) async throws -> Any
+}
+
 /// What a game app tells the shell (the counterpart of ShellOptions in MatGame.Shell).
 public struct ShellOptions {
     /// The game id (`vectorwings`): the path of its web files (`/<game>/`) and the name of its storage.
     public var gameId: String
-    /// The name of the game.
+    /// The name of the game: "Kasse 13 · iPad" is what the master calls this app where the player confirms the sign-in and in the list of devices.
     public var title: String
+    /// "iPhone" or "iPad".
+    public var device: String
     /// The master the app plays against at first start (`https://games.matcloud.info`); nil = offline until the player adds one.
     public var defaultServer: String?
     /// True: the app plays only against `defaultServer` (Info.plist `MatGameFixedServer`): the game shows no server choice and signs in by itself.
@@ -23,6 +32,8 @@ public struct ShellOptions {
     public var channel: String
     /// Where storage.json lives (Application Support/MatGame/<game>).
     public var dataDirectory: URL
+    /// Omit this for games without a shop. No payment API is exposed in that case.
+    public var store: GameStore?
 
     /// The options of a game app: the default server and whether it is fixed from Info.plist (`MatGameDefaultServer`, `MatGameFixedServer`) unless given,
     /// the web files from the bundle's `Web` folder.
@@ -30,6 +41,7 @@ public struct ShellOptions {
                 bundle: Bundle = .main) {
         self.gameId = gameId
         self.title = title
+        self.device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         var configured = defaultServer ?? (bundle.object(forInfoDictionaryKey: "MatGameDefaultServer") as? String)
         #if DEBUG
         // the UI tests choose the master (MATGAME_SERVER=https://offline.invalid plays offline)

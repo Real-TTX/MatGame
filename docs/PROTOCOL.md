@@ -40,10 +40,12 @@ Errors: `400 { error, field }` (a rule, field camelCase or null), `401` not sign
 }
 ```
 
-`status`: `ok`, `off` (switched off by an admin: apps offer only offline play). `moved`: the new address of this master (set in the admin when the domain changes);
-apps replace the stored address, move the device token stored for the old one (`token:<old>` → `token:<new>`, unless the new one has its own) and ask again.
+`status`: `ok`, `off` (switched off by an admin: apps offer only offline play). `moved`: the new address of this master (set in the admin when the domain changes).
+Apps ask the new address first and follow once it answers as a master: they replace the stored address and move the device token stored for the old one
+(`token:<old>` → `token:<new>`, unless the new one has its own). Until then they play on at the old address and ask again the next time they connect.
 An app built with the current public address (`PUBLIC_SERVER` in `sdk/js/servers.js`, `https://games.matcloud.info`) takes over a built-in entry of an earlier one
-(`games.matthix.de`, `games.rltx.de`) the same way at start.
+(`games.matthix.de`, `games.rltx.de`) the same way at start. An app with a fixed master (`app.info` `fixedServer`) plays at its built-in address, or where that one
+moved to, whatever else is stored on the device.
 
 ## Host API (`/api/matgame`)
 
@@ -101,6 +103,7 @@ The apps keep signing in through `/link` in the browser; the sign-in panel there
 Before a game's routes the host checks every script request (`/<game>/api/...`, `/<game>/hub`): an app below the game's minimum (the plugin's
 `GameInfo.MinClient`, or the administration's override) or with another platform protocol gets `426 { error, update: true }`; a game switched off by the
 administration answers `404 { error, off: true }` (pages: a friendly "abgeschaltet" page). A nightly or local app is never held back by the minimum.
+In a game `isUpdateError(error)` of the SDK tells the 426 of the API and of the hub, and a master with a newer platform protocol, from every other error.
 
 ## The plugins (`MatGame.Sdk.IGameModule`)
 
@@ -118,8 +121,10 @@ Windows: `window.chrome.webview.postMessage(object)` / the `message` event (WebV
 
 | target.method | args | result |
 |---|---|---|
-| `app.info` | – | `{ platform, game, version, defaultServer, channel, local?, fixedServer? }` – `local: 'page'` = no offline side in the shell (iOS); `fixedServer: true` = the app plays only against `defaultServer`: the game shows no server choice and signs in as a guest by itself (VectorWings iOS) |
-| `app.openBrowser` | url | – |
+| `app.info` | – | `{ platform, game, version, defaultServer, channel, local?, fixedServer?, title?, device? }` – `local: 'page'` = no offline side in the shell (iOS); `fixedServer: true` = the app plays only against `defaultServer`: the game shows no server choice and signs in as a guest by itself (VectorWings iOS); `title`, `device` (iOS) = "Kasse 13", "iPad": the SDK names the device "Kasse 13 · iPad" at the master, without them "vectorwings · Windows" |
+| `app.openBrowser` | url | – (iOS: Safari inside the app, the game keeps running behind it; above the sign-in page `/link?code=…` stands its code) |
+| `app.closeBrowser` | – | – (iOS: closes the page of `openBrowser`, does nothing when none is open; an unknown call on Windows, where it is a window of the system browser) |
+| `app.keepAwake` | on (bool) | – (iOS: the screen stays on without a touch, for a film or a flight with a controller. The shell takes it back when the player leaves the app, the game asks again after the return; an unknown call on Windows) |
 | `app.fullscreen` | on (bool) | – |
 | `app.quit` | – | – |
 | `storage.get` / `.set` / `.remove` | key[, json text] | json text or null |
@@ -128,6 +133,31 @@ Windows: `window.chrome.webview.postMessage(object)` / the `message` event (WebV
 | `local.request` | method, path, body | `{ status, body }` (the game API offline) |
 | `local.invoke` | method, args[] | the result of the hub method |
 | event `local` | name, args | a hub message of the offline game (`{ event: 'local', name: 'Turn', args: [ … ] }`) |
+| event `app` | `browserClosed` | the player closed the page of `openBrowser` (iOS) |
+| `store.…` | strings | only in an app with a shop, see "Purchases in an iOS app" |
+| event `store` | `updated` | a purchase arrived without `store.buy` (the parents approved it later): ask `store.unfinished` |
+
+The sign-in of an app (`Session.deviceLogin`): `device/start`, the page with `app.openBrowser`, then `device/poll` until the token comes; at the end `app.closeBrowser`, once and
+only for its own page. A request without an answer, a `429` or a `5xx` does not end it before the code expires. After `browserClosed` it asks twice more and then ends with an
+`AbortError` ("Abgebrochen."); when the game aborts it, the page closes at once and it ends with the same error, whatever becomes of its last request.
+Every request of the SDK ends after 15 seconds (the discovery after 6, a large body gets more), as if there were no connection. Its errors carry the `status` (0 = no answer) and a
+German sentence for the player: the one of the master, or one of the SDK when a proxy or an empty answer brings none – never a number.
+
+### Purchases in an iOS app
+
+An app with a shop gives `ShellOptions.store` a `GameStore` (Kasse 13: `ios/App/ChipStore.swift`, StoreKit 2). Without one `store` is an unknown target. All arguments are strings,
+and only the page of the game itself may ask (the main frame at `matgame://<game>/<game>/`). Product ids, prices and what a purchase is worth belong to the game:
+
+| target.method | args | result |
+|---|---|---|
+| `store.products` | – | `[{ id, chips, displayPrice }]`, empty only when purchases are not allowed on the device; fails when the App Store does not answer or lists none |
+| `store.buy` | product id, account token (UUID) | `{ status: 'purchased', transaction }`, `{ status: 'pending' }`, `{ status: 'cancelled' }` or `{ status: 'notAllowed' }` |
+| `store.unfinished` | – | the paid transactions that are not finished yet: `[{ id, productId, chips, accountToken, environment, jws }]` |
+| `store.finish` | transaction id | `true`; only after the master credited `jws`: until then Apple delivers the purchase again |
+
+The text of an error goes to the player as it is: the `GameStore` throws a German sentence of its own, never the text of StoreKit or GameKit.
+The account token is the master's name for the account, so a purchase is credited only to the account that paid. Such an app never loses what it stored: `storage.set` answers after
+the file is written and fails when it cannot be, and nothing replaces a `storage.json` that cannot be read. A game may add calls of its own (Kasse 13: `gameCenter`, `dashboard`, `checkoutFeedback`).
 
 ### Offline in the page (iOS)
 
@@ -150,4 +180,4 @@ Answers and events travel as JSON, as through a bridge. The shapes stay those of
 `matgame://<game>/<game>/` (a secure context; a path without extension is the game's page), speaks this bridge, keeps `storage` in
 Application Support/MatGame/<game>/storage.json and `secure` in the Keychain (service `MatGame.<game>`), opens `app.openBrowser` in Safari inside the app and other
 addresses in Safari. Info.plist `MatGameDefaultServer` / `MatGameFixedServer` set the master; debug builds take `MATGAME_SERVER` (UI tests: `https://offline.invalid` = offline). The master sees `<game>/<version>-<build> (ios)`, debug builds `local-<build>`. A game app references the package by path
-(`../../MatGame/ios/MatGameShell`, VectorWings `ios/project.yml`).
+(`../../MatGame/ios/MatGameShell`, VectorWings and Kasse 13 `ios/project.yml`).

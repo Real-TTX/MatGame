@@ -3,12 +3,23 @@
 // The host API is docs/PROTOCOL.md "Host API" (/api/matgame/...).
 
 import { host, secure, storage } from './host.js';
+import { request, unavailable } from './request.js';
 import { tokenKey } from './servers.js';
 import { versionHeaders } from './version.js';
 
+/** How long a request waits for the master (milliseconds). */
+const PATIENCE = 15000;
+
+/** "Kasse 13 · iPad": the name on the page that confirms the sign-in and in the list of devices (a shell without title and device: "vectorwings · Windows"). */
 function deviceName(info) {
     const platform = { windows: 'Windows', android: 'Android', ios: 'iOS', macos: 'macOS' }[info.platform] ?? info.platform ?? 'Gerät';
-    return `${info.game ?? 'MatGame'} · ${platform}`;
+    return `${info.title ?? info.game ?? 'MatGame'} · ${info.device ?? platform}`;
+}
+
+/** What the player reads about a refusal without a text of its own (a proxy, a plain 401): the status stays on the error, it is nothing to read. */
+function silent(status) {
+    if (unavailable(status)) return 'Der Server antwortet nicht.';
+    return status === 401 ? 'Du bist nicht angemeldet.' : 'Das hat nicht geklappt.';
 }
 
 /** An error of the API with status, field and the update flag (426). */
@@ -21,6 +32,9 @@ export class ApiError extends Error {
         this.body = body;
     }
 }
+
+/** How a sign-in ends that the player broke off: no error to show. */
+const cancelled = () => Object.assign(new ApiError('Abgebrochen.', 0, null), { name: 'AbortError' });
 
 export class Session {
     /** @param {{ server: string|null }} options – the master ('' or its origin in the browser), null = offline */
@@ -73,21 +87,21 @@ export class Session {
         if (this.offline) throw new ApiError('Offline.', 0, null);
         const headers = await this.headers(body === undefined ? {} : { 'Content-Type': 'application/json' });
         let response;
+        let data;
         try {
-            response = await fetch(this.url(path), {
+            ({ response, data } = await request(this.url(path), {
                 method,
                 headers,
                 body: body === undefined ? undefined : JSON.stringify(body),
                 credentials: host.isApp ? 'omit' : 'same-origin',
                 cache: 'no-store',
-            });
+            }, PATIENCE));
         } catch {
             throw new ApiError('Der Server antwortet nicht.', 0, null);
         }
-        const data = response.status === 204 ? null : await response.json().catch(() => null);
         if (!response.ok && response.status !== 202) {
             if (response.status === 401 && host.isApp && this.token) await this.forget();
-            throw new ApiError(data?.error ?? `Fehler ${response.status}`, response.status, data);
+            throw new ApiError(data?.error ?? silent(response.status), response.status, data);
         }
         return data;
     }
@@ -173,20 +187,74 @@ export class Session {
 
     /**
      * Sign-in in the browser (apps): the master shows a code page, the player confirms there.
-     * onCode({ code, verifyUrl }) is called once; resolves when the master answers with a token, rejects when the code expires or was denied.
+     * onCode({ code, verifyUrl }) is called once; resolves when the master answers with a token. Rejects when the code expired or was denied; with an 'AbortError'
+     * when `signal` aborts or the player closed the page that covers the game (iOS) without confirming. That page closes by itself once the sign-in has ended.
      */
     async deviceLogin({ onCode, signal } = {}) {
-        const start = await this.fetch('/api/matgame/device/start', { method: 'POST', body: { device: await this.device() } });
-        onCode?.({ code: start.code, verifyUrl: start.verifyUrl });
-        await host.openBrowser(start.verifyUrl);
-        const until = Date.now() + start.expiresIn * 1000;
-        while (Date.now() < until) {
-            if (signal?.aborted) throw new ApiError('Abgebrochen.', 0, null);
-            await new Promise(resolve => setTimeout(resolve, Math.max(1, start.interval) * 1000));
-            const answer = await this.fetch('/api/matgame/device/poll', { method: 'POST', body: { deviceCode: start.deviceCode } });
-            if (answer?.token) return this.signedInWith(answer);
+        try {
+            const start = await this.fetch('/api/matgame/device/start', { method: 'POST', body: { device: await this.device() } });
+            return await this.signedInWith(await this.confirmation(start, onCode, signal));
+        } catch (error) {
+            // whoever has broken it off reads nothing any more about the request that was still on its way
+            throw signal?.aborted ? cancelled() : error;
         }
-        throw new ApiError('Der Code ist abgelaufen.', 410, null);
+    }
+
+    /** Shows the code of `start` and asks the master until the player confirmed it: the answer with the token. */
+    async confirmation(start, onCode, signal) {
+        const until = Date.now() + start.expiresIn * 1000;
+        let wake = () => {};
+        let page = false;
+        let closed = false;
+        const pause = seconds => new Promise(resolve => {
+            const timer = setTimeout(resolve, seconds * 1000);
+            wake = () => {
+                clearTimeout(timer);
+                resolve();
+            };
+        });
+        // Only the page of this sign-in and only once: a cancelled one may still wait for an answer while the next already shows its own.
+        const leave = () => {
+            if (page) void host.closeBrowser();
+            page = false;
+        };
+        const abort = () => {
+            leave();
+            wake();
+        };
+        const unsubscribe = host.on('app', name => {
+            if (name !== 'browserClosed') return;
+            page = false;
+            closed = true;
+            wake();
+        });
+        signal?.addEventListener('abort', abort);
+        try {
+            if (signal?.aborted) throw cancelled();
+            onCode?.({ code: start.code, verifyUrl: start.verifyUrl });
+            await host.openBrowser(start.verifyUrl);
+            page = !closed;
+            if (signal?.aborted) throw cancelled();
+            // Once the page is closed a confirmation can only still be on its way: one question at once, one a second later, then the player changed their mind.
+            let left = 2;
+            while (Date.now() < until && left > 0) {
+                if (!closed || left < 2) await pause(closed ? 1 : Math.max(1, start.interval));
+                if (signal?.aborted) throw cancelled();
+                if (closed) left--;
+                const answer = await this.fetch('/api/matgame/device/poll', { method: 'POST', body: { deviceCode: start.deviceCode } }).catch(error => {
+                    // a gap in the network or a busy master does not end the sign-in: iOS stops the app while the player looks up a password
+                    if (error.status === 0 || unavailable(error.status)) return null;
+                    throw error;
+                });
+                if (answer?.token) return answer;
+                if (signal?.aborted) throw cancelled();
+            }
+            throw left ? new ApiError('Der Code ist abgelaufen.', 410, null) : cancelled();
+        } finally {
+            unsubscribe();
+            signal?.removeEventListener('abort', abort);
+            leave();
+        }
     }
 
     /** The token for a hub connection (null in the browser: the cookie goes along). */

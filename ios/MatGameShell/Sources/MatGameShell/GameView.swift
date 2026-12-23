@@ -35,11 +35,13 @@ struct GameWebView: UIViewControllerRepresentable {
 
 /// The WKWebView of the game (the counterpart of GameWindow on Windows): serves the web files at `matgame://<game>/<game>/`, speaks the bridge,
 /// opens other addresses in Safari and reloads the page when WebKit's process ended in the background.
-public final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+public final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, SFSafariViewControllerDelegate {
     private let options: ShellOptions
     private var webView: WKWebView!
     private var bridge: Bridge!
     private var resetting = false
+    /// What `app.openBrowser` shows at the moment.
+    private weak var page: UIViewController?
 
     public init(options: ShellOptions) {
         self.options = options
@@ -63,6 +65,7 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         configuration.websiteDataStore = .default()
         let content = configuration.userContentController
         let relay = MessageRelay()
+        if options.store != nil { relay.trustedGame = options.gameId }
         content.add(relay, name: "matgame")
         content.add(relay, name: "matgameLog")
         content.addUserScript(WKUserScript(source: Self.pageScript(origin: options.origin), injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -105,14 +108,22 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         let storage = ShellStorage(directory: options.dataDirectory, secrets: secrets)
         bridge = Bridge(options: options, storage: storage,
                         post: { [weak self] json in self?.webView.evaluateJavaScript(Bridge.script(for: json)) },
-                        openBrowser: { [weak self] url in self?.present(url) })
+                        openBrowser: { [weak self] url in self?.present(url) },
+                        closeBrowser: { [weak self] in self?.closePage() },
+                        keepAwake: { UIApplication.shared.isIdleTimerDisabled = $0 })
         relay.receive = { [weak self] name, body in self?.received(name, body) }
+        NotificationCenter.default.addObserver(self, selector: #selector(leftTheApp), name: UIApplication.didEnterBackgroundNotification, object: nil)
         if !resetting { open() }
     }
 
     private func open() {
         ShellLog.write("open \(options.startURL.absoluteString) (\(options.version))")
         webView.load(URLRequest(url: options.startURL))
+    }
+
+    /// The player left the app: the screen may go dark again. The game asks anew once it needs it (`app.keepAwake`).
+    @objc private func leftTheApp() {
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     private func received(_ name: String, _ body: Any) {
@@ -124,11 +135,33 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         }
     }
 
-    /// The device sign-in and other pages of the master: Safari inside the app, the game keeps running behind it.
+    /// The device sign-in and other pages: Safari inside the app, the game keeps running behind it.
     private func present(_ url: URL) {
         let safari = SFSafariViewController(url: url)
         safari.dismissButtonStyle = .close
-        (presentedViewController ?? self).present(safari, animated: true)
+        safari.delegate = self
+        var page: UIViewController = safari
+        if let code = SignInPage.code(in: url) {
+            page = UIHostingController(rootView: SignInPage(safari: safari, code: code, background: options.background))
+            // meanwhile the game asks the master for its token: its web view must stay in the window, or WebKit puts the page to sleep
+            page.modalPresentationStyle = .overFullScreen
+            // so VoiceOver has to be told that the game behind it does not count
+            page.view.accessibilityViewIsModal = true
+        }
+        self.page = page
+        (presentedViewController ?? self).present(page, animated: true)
+    }
+
+    private func closePage() {
+        guard let page, !page.isBeingDismissed else { return }
+        page.presentingViewController?.dismiss(animated: true)
+    }
+
+    /// The player closed the page: the game hears about it, a sign-in that waits for it can end.
+    public func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+        // Safari takes itself away, but not the page with the code around it
+        if page !== controller { closePage() }
+        bridge.emit("app", "browserClosed")
     }
 
     // MARK: navigation
@@ -154,6 +187,8 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
 
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         ShellLog.write("web content process ended: reload")
+        // the page that asked for it is gone
+        UIApplication.shared.isIdleTimerDisabled = false
         webView.load(URLRequest(url: options.startURL))
     }
 
@@ -171,7 +206,8 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         UIApplication.shared.open(url)
     }
 
-    /// The page's viewport without zoom (WKWebView keeps to user-scalable=no) and no double-tap zoom anywhere (touch-action on the root).
+    /// The page's viewport without zoom (WKWebView keeps to user-scalable=no), no double-tap zoom anywhere (touch-action on the root) and no menu when a picture is
+    /// held (touch-callout): iOS would offer to save it to the photos, and the apps of the games give no reason for that in their Info.plist.
     static let noZoomScript = """
     (() => {
         let meta = document.querySelector('meta[name=viewport]');
@@ -179,7 +215,7 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
         const keep = (meta.content || 'width=device-width, initial-scale=1').split(',').map(p => p.trim()).filter(p => p && !/^(maximum-scale|minimum-scale|user-scalable)=/.test(p));
         meta.content = [...keep, 'minimum-scale=1', 'maximum-scale=1', 'user-scalable=no'].join(', ');
         const style = document.createElement('style');
-        style.textContent = 'html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }';
+        style.textContent = 'html { touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }';
         document.head.appendChild(style);
     })();
     """
@@ -207,8 +243,15 @@ public final class GameViewController: UIViewController, WKNavigationDelegate, W
 /// The script messages to the controller without the user content controller holding it (it would never be freed).
 private final class MessageRelay: NSObject, WKScriptMessageHandler {
     var receive: ((String, Any) -> Void)?
+    var trustedGame: String?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let game = trustedGame {
+            let frame = message.frameInfo
+            guard frame.isMainFrame, let url = frame.request.url,
+                  url.scheme == GameScheme.name, url.host == game,
+                  url.path == "/" + game || url.path.hasPrefix("/" + game + "/") else { return }
+        }
         receive?(message.name, message.body)
     }
 }

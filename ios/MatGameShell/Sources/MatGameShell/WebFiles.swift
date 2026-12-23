@@ -72,7 +72,7 @@ final class GameSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
         let file = files.resolve(url.path)
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let data = file.flatMap { try? Data(contentsOf: $0) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }

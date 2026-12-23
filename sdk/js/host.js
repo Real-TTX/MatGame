@@ -58,7 +58,7 @@ export const host = {
         return this.kind !== 'web';
     },
 
-    /** Calls the shell: target 'app' | 'storage' | 'secure' | 'local'. Rejects in the browser. */
+    /** Calls the shell: target 'app' | 'storage' | 'secure' | 'local' | 'store'. Rejects in the browser. */
     call(target, method, ...args) {
         if (!channel) return Promise.reject(new Error('Keine App-Hülle.'));
         const id = nextId++;
@@ -68,7 +68,7 @@ export const host = {
         });
     },
 
-    /** Events of the shell ('local' = hub messages of the offline game). Returns a function that unsubscribes. */
+    /** Events of the shell ('local' = hub messages of the offline game, 'app' = browserClosed). Returns a function that unsubscribes. */
     on(event, fn) {
         const list = listeners.get(event) ?? [];
         list.push(fn);
@@ -77,7 +77,7 @@ export const host = {
     },
 
     /**
-     * Who am I: { kind, platform, game, version, defaultServer }.
+     * Who am I: { kind, platform, game, version, defaultServer } (iOS also { title, device }: "Kasse 13", "iPad").
      * In the browser from the page's meta tags (matgame-game, matgame-version); in an app from the shell.
      */
     async info() {
@@ -96,11 +96,24 @@ export const host = {
         return cachedInfo;
     },
 
-    /** Opens an address in the system browser (the device sign-in); in the browser a new tab. */
+    /** Opens an address in the system browser (the device sign-in), on iOS in Safari inside the app; in the browser a new tab. */
     openBrowser(url) {
         if (channel) return this.call('app', 'openBrowser', url);
         window.open(url, '_blank', 'noopener');
         return Promise.resolve();
+    },
+
+    /** Closes the page of openBrowser where it covers the game (iOS). A window of the system browser is not ours to close. */
+    async closeBrowser() {
+        if (this.kind === 'mobile') await this.call('app', 'closeBrowser').catch(() => {});
+    },
+
+    /**
+     * Keeps the screen on without a touch, for a film or a flight with a controller (iOS, elsewhere it does nothing). The shell takes it back when the
+     * player leaves the app: ask again after the return.
+     */
+    async keepAwake(on) {
+        if (this.kind === 'mobile') await this.call('app', 'keepAwake', on === true).catch(() => {});
     },
 };
 

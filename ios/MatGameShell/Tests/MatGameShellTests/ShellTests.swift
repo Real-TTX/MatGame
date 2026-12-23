@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import MatGameShell
 
@@ -52,12 +53,16 @@ final class BridgeTests: XCTestCase {
     private var secrets: MemorySecrets!
     private var replies: [[String: Any]] = []
     private var opened: [URL] = []
+    private var closed = 0
+    private var awake: [Bool] = []
 
     override func setUp() {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         secrets = MemorySecrets()
         replies = []
         opened = []
+        closed = 0
+        awake = []
     }
 
     override func tearDown() {
@@ -71,7 +76,9 @@ final class BridgeTests: XCTestCase {
                       post: { [unowned self] text in
                           self.replies.append(try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any])
                       },
-                      openBrowser: { [unowned self] url in self.opened.append(url) })
+                      openBrowser: { [unowned self] url in self.opened.append(url) },
+                      closeBrowser: { [unowned self] in self.closed += 1 },
+                      keepAwake: { [unowned self] on in self.awake.append(on) })
     }
 
     private func call(_ bridge: Bridge, _ target: String, _ method: String, _ args: [Any] = [], id: Int = 1) -> [String: Any] {
@@ -87,6 +94,8 @@ final class BridgeTests: XCTestCase {
         let info = reply["result"] as! [String: Any]
         XCTAssertEqual(info["platform"] as? String, "ios")
         XCTAssertEqual(info["game"] as? String, "demo")
+        XCTAssertEqual(info["title"] as? String, "Demo")
+        XCTAssertEqual(info["device"] as? String, UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
         XCTAssertEqual(info["defaultServer"] as? String, "https://games.example.net")
         XCTAssertEqual(info["local"] as? String, "page")
         XCTAssertEqual(info["fixedServer"] as? Bool, false)
@@ -135,6 +144,43 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(opened.map(\.absoluteString), ["https://games.example.net/link?code=ABC"])
         bridge.handle("not json")
         XCTAssertEqual(replies.last?["ok"] as? Bool, false)
+    }
+
+    func testThePageClosesTheBrowserAndHearsWhenThePlayerDid() {
+        let bridge = bridge()
+        XCTAssertEqual(call(bridge, "app", "closeBrowser")["ok"] as? Bool, true)
+        XCTAssertEqual(closed, 1)
+        bridge.emit("app", "browserClosed")
+        XCTAssertEqual(replies.last?["event"] as? String, "app")
+        XCTAssertEqual(replies.last?["name"] as? String, "browserClosed")
+        XCTAssertEqual((replies.last?["args"] as? [Any])?.count, 0)
+        XCTAssertNil(replies.last?["id"])
+    }
+
+    func testTheGameKeepsTheScreenOnAndLetsItGo() {
+        let bridge = bridge()
+        XCTAssertEqual(call(bridge, "app", "keepAwake", [true])["ok"] as? Bool, true)
+        XCTAssertEqual(call(bridge, "app", "keepAwake", [false])["ok"] as? Bool, true)
+        XCTAssertEqual(awake, [true, false])
+        XCTAssertEqual(call(bridge, "app", "keepAwake")["ok"] as? Bool, false)
+        XCTAssertEqual(call(bridge, "app", "keepAwake", ["ja"])["error"] as? String, "Nur true oder false.")
+        XCTAssertEqual(awake.count, 2)
+    }
+
+    func testOnlyThePageOfTheSignInHasACode() {
+        XCTAssertEqual(SignInPage.code(in: URL(string: "https://games.example.net/link?code=ABCD-EFGH")!), "ABCD-EFGH")
+        XCTAssertEqual(SignInPage.code(in: URL(string: "https://example.net/games/link?lang=de&code=ABCD%2DEFGH")!), "ABCD-EFGH")
+        XCTAssertNil(SignInPage.code(in: URL(string: "https://games.example.net/link?code=")!))
+        XCTAssertNil(SignInPage.code(in: URL(string: "https://games.example.net/link")!))
+        XCTAssertNil(SignInPage.code(in: URL(string: "https://matthix.de/datenschutz?code=ABCD-EFGH")!))
+        // the text above the page has to be readable on the colour of the game
+        XCTAssertTrue(UIColor(red: 38 / 255, green: 27 / 255, blue: 59 / 255, alpha: 1).isDark)
+        XCTAssertTrue(UIColor.black.isDark)
+        XCTAssertFalse(UIColor(red: 1, green: 0.95, blue: 0.8, alpha: 1).isDark)
+    }
+
+    func testAPictureThatIsHeldOffersNothing() {
+        XCTAssertTrue(GameViewController.noZoomScript.contains("html { touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }"))
     }
 
     func testTheReplyScriptCarriesTheJsonAsOneString() {

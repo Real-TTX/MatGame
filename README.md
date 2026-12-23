@@ -96,7 +96,7 @@ Offline-Spielkern, sicherem Speicher für die Anmeldung, Selbstinstallation (pro
 Jedes Spiel hat ein eigenes App-Projekt (`BunnyWarfare.App`, `KingBee.App`); dessen CI legt `<Spiel>.exe` und das Update-Manifest in die Releases
 `release-channel` (main) und `nightly-channel` (dev). In der App wählt man unter **Server** einen Master (Standard: `MatGameDefaultServer` des Spiels) oder spielt offline.
 `ios/MatGameShell` ist die Hülle für iPhone und iPad (Swift-Paket, WKWebView) mit derselben Brücke. Offline läuft das Spiel dort in der Seite selbst
-(`LocalTransport({ game, page })`, docs/PROTOCOL.md „Offline in the page“). Die erste App darauf ist VectorWings (`VectorWings/ios`). Android folgt später.
+(`LocalTransport({ game, page })`, docs/PROTOCOL.md „Offline in the page“). Apps darauf sind VectorWings und Kasse 13 (`VectorWings/ios`, `Kasse13/ios`, diese mit Käufen über StoreKit). Android folgt später.
 
 ## Lizenz
 

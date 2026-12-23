@@ -3,9 +3,13 @@
 // (host.info().defaultServer), servers the player added, the last used one, or none (= offline).
 
 import { host, secure, storage } from './host.js';
+import { request, unavailable } from './request.js';
 import { PROTOCOL, versionHeaders } from './version.js';
 
 const KEY = 'servers';
+
+/** How long discover() waits for a master (milliseconds): it comes first at every start of an app, which plays offline without one. */
+const PATIENCE = 6000;
 
 /** The public master of the Mat games, and its earlier addresses (oldest first). */
 export const PUBLIC_SERVER = 'https://games.matcloud.info';
@@ -26,12 +30,24 @@ export function normalizeServer(input) {
     return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
 }
 
+/** Where a discovery document says the master went; null when it stays, and also when the address is none: a typing error there must not lock the players out. */
+function movedTo(doc, base) {
+    try {
+        const target = normalizeServer(doc.moved);
+        return target === base ? null : target;
+    } catch {
+        return null;
+    }
+}
+
 async function load() {
     const info = await host.info();
     const saved = await storage.get(KEY, null);
     const first = normalizeServer(info.defaultServer);
     if (saved && Array.isArray(saved.list)) {
-        if (first === PUBLIC_SERVER && await adoptPrevious(saved, first)) await save(saved);
+        const adopted = first === PUBLIC_SERVER && await adoptPrevious(saved, first);
+        const settled = info.fixedServer === true && first !== null && settle(saved, first);
+        if (adopted || settled) await save(saved);
         return saved;
     }
     return { list: first ? [{ url: first, name: null, lastUsed: null, builtIn: true }] : [], current: first };
@@ -55,6 +71,15 @@ async function adoptPrevious(saved, first) {
         await moveSignIn(from, first);
     }
     return previous.length > 0;
+}
+
+/** An app with a fixed master starts at its built-in address, or where that one moved to: a stored choice can come from a build for another master. */
+function settle(saved, first) {
+    const home = saved.moved?.[first] ?? first;
+    if (saved.current === home) return false;
+    if (!saved.list.some(s => s.url === home)) saved.list.push({ url: home, name: null, lastUsed: null, builtIn: true });
+    saved.current = home;
+    return true;
 }
 
 /** The device token of a master that moved goes along (the new address has the old one's accounts and keys); a token the new address already has wins. */
@@ -104,26 +129,29 @@ export const servers = {
 
     /**
      * Reads the discovery document of a master (throws a readable error when it is none or does not answer).
-     * Follows "moved": the stored address is replaced and the new document returned.
+     * Follows "moved" once the new address has answered: the stored address is replaced and the new document returned. Until then the master plays on at its
+     * old address, and the document says in `moved` where it wants to go (else it is null): ask again later.
      */
     async discover(url, { follow = true } = {}) {
         const base = normalizeServer(url);
         if (!base) throw new Error('Bitte eine Adresse eingeben.');
         let response;
+        let doc;
         try {
-            response = await fetch(`${base}/.well-known/matgame`, { headers: versionHeaders(await host.info()), cache: 'no-store' });
+            ({ response, data: doc } = await request(`${base}/.well-known/matgame`, { headers: versionHeaders(await host.info()), cache: 'no-store' }, PATIENCE));
         } catch {
             throw new Error('Der Server antwortet nicht.');
         }
-        if (!response.ok) throw new Error(`Das ist kein MatGame-Server (${response.status}).`);
-        const doc = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(unavailable(response.status) ? 'Der Server antwortet nicht.' : 'Das ist kein MatGame-Server.');
         if (doc?.kind !== 'matgame') throw new Error('Das ist kein MatGame-Server.');
-        if (doc.protocol !== PROTOCOL) throw new Error(doc.protocol > PROTOCOL ? 'Der Server ist neuer als diese App. Bitte die App aktualisieren.' : 'Der Server ist zu alt für diese App.');
-        if (follow && doc.moved) {
-            const target = normalizeServer(doc.moved);
-            if (target && target !== base) {
-                await this.replace(base, target);
-                return this.discover(target, { follow: false });
+        if (doc.protocol > PROTOCOL) throw Object.assign(new Error('Der Server ist neuer als diese App. Bitte die App aktualisieren.'), { update: true });
+        if (doc.protocol !== PROTOCOL) throw new Error('Der Server ist zu alt für diese App.');
+        const moved = follow ? movedTo(doc, base) : null;
+        if (moved) {
+            const next = await this.discover(moved, { follow: false }).catch(() => null);
+            if (next) {
+                await this.replace(base, moved, next.name);
+                return next;
             }
         }
         if (host.isApp) {
@@ -134,18 +162,22 @@ export const servers = {
                 await save(state);
             }
         }
-        return { ...doc, url: base };
+        return { ...doc, url: base, moved };
     },
 
     /** The master moved (discovery "moved"): the entry, the choice and the sign-in follow it. */
-    async replace(from, to) {
+    async replace(from, to, name = null) {
         if (!host.isApp) return;
         const state = await load();
-        for (const s of state.list) if (s.url === from) s.url = to;
+        for (const s of state.list) if (s.url === from) Object.assign(s, { url: to, name: name ?? s.name });
         state.list = state.list.filter((s, i, all) => all.findIndex(o => o.url === s.url) === i);
         if (state.current === from) state.current = to;
-        await save(state);
+        // where an address went, over several moves too; one that moved back is at home again
+        const moves = Object.entries({ ...state.moved, [from]: to }).map(([old, target]) => [old, target === from ? to : target]);
+        state.moved = Object.fromEntries(moves.filter(([old, target]) => old !== target));
+        // the sign-in first: when the app ends in between, the old address is asked again and finds nothing left to do
         await moveSignIn(from, to);
+        await save(state);
     },
 
     /** The entry of the game in a discovery document, or null when the master does not have it (or it is switched off). */

@@ -1,19 +1,33 @@
 import Foundation
 
 /// The bridge between the page and the shell (docs/PROTOCOL.md "Bridge"): page → shell `{ id, target, method, args }`,
-/// shell → page `{ id, ok, result | error, status }`. Independent of WebKit (the tests call it directly): `post` sends a JSON text to the page.
+/// shell → page `{ id, ok, result | error, status }` and events `{ event, name, args }`. Independent of WebKit (the tests call it directly): `post` sends a
+/// JSON text to the page.
 /// The offline game runs in the page on iOS (`local: 'page'` in app.info, sdk/js/local.js), so `local.*` is refused.
 public final class Bridge {
     private let options: ShellOptions
     private let storage: ShellStorage
     private let post: (String) -> Void
     private let openBrowser: (URL) -> Void
+    private let closeBrowser: () -> Void
+    private let keepAwake: (Bool) -> Void
 
-    public init(options: ShellOptions, storage: ShellStorage, post: @escaping (String) -> Void, openBrowser: @escaping (URL) -> Void) {
+    public init(options: ShellOptions, storage: ShellStorage, post: @escaping (String) -> Void, openBrowser: @escaping (URL) -> Void,
+                closeBrowser: @escaping () -> Void = {}, keepAwake: @escaping (Bool) -> Void = { _ in }) {
         self.options = options
         self.storage = storage
         self.post = post
         self.openBrowser = openBrowser
+        self.closeBrowser = closeBrowser
+        self.keepAwake = keepAwake
+        options.store?.onChange = { [weak self] in
+            self?.emit("store", "updated")
+        }
+    }
+
+    /// An event of the shell to the page: `host.on(event, (name, ...args) => …)` of sdk/js/host.js.
+    public func emit(_ event: String, _ name: String, _ args: [Any] = []) {
+        reply(["event": event, "name": name, "args": args])
     }
 
     /// Handles one message of the page and answers it (never throws: an error becomes `ok: false`).
@@ -27,6 +41,19 @@ public final class Bridge {
             let target = message["target"] as? String ?? ""
             let method = message["method"] as? String ?? ""
             let args = message["args"] as? [Any] ?? []
+            if target == "store", let store = options.store {
+                guard let strings = args as? [String] else { throw BridgeError("Ungültige Kaufanfrage.") }
+                let request = id
+                Task { @MainActor [weak self] in
+                    do {
+                        let result = try await store.call(method, arguments: strings)
+                        self?.reply(["id": request, "ok": true, "result": result])
+                    } catch {
+                        self?.reply(["id": request, "ok": false, "error": error.localizedDescription, "status": 400])
+                    }
+                }
+                return
+            }
             let result = try dispatch(target, method, args)
             reply(["id": id, "ok": true, "result": result ?? NSNull()])
         } catch let error as BridgeError {
@@ -48,7 +75,9 @@ public final class Bridge {
         case ("app", "info"):
             return [
                 "platform": "ios",
+                "device": options.device,
                 "game": options.gameId,
+                "title": options.title,
                 "version": options.version,
                 "defaultServer": options.defaultServer ?? NSNull(),
                 "fixedServer": options.fixedServer && options.defaultServer != nil,
@@ -61,16 +90,24 @@ public final class Bridge {
             }
             openBrowser(url)
             return nil
+        case ("app", "closeBrowser"):
+            closeBrowser()
+            return nil
+        case ("app", "keepAwake"):
+            guard let on = args.first as? Bool else { throw BridgeError("Nur true oder false.") }
+            keepAwake(on)
+            return nil
         case ("app", "fullscreen"), ("app", "quit"):
             // the game always fills the screen; an iOS app is not closed by itself
             return nil
         case ("storage", "get"):
+            if options.store != nil { try storage.checkReadable() }
             return storage.get(try key(arg(0)))
         case ("storage", "set"):
-            storage.set(try key(arg(0)), arg(1))
+            try save(key(arg(0)), value: arg(1))
             return nil
         case ("storage", "remove"):
-            storage.set(try key(arg(0)), nil)
+            try save(key(arg(0)), value: nil)
             return nil
         case ("secure", "get"):
             return storage.getSecret(try key(arg(0)))
@@ -84,6 +121,15 @@ public final class Bridge {
             throw BridgeError("Offline läuft das Spiel in der Seite (local: 'page').", status: 501)
         default:
             throw BridgeError("Unbekannter Aufruf \(target).\(method).")
+        }
+    }
+
+    private func save(_ key: String, value: String?) throws {
+        if options.store != nil {
+            // A purchase may only be acknowledged after the wallet is durably stored.
+            try storage.commit(key, value)
+        } else {
+            storage.set(key, value)
         }
     }
 
