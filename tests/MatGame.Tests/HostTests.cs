@@ -458,6 +458,49 @@ public sealed class HostTests : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await app1.DeleteAsync("/api/matgame/account")).StatusCode);
     }
 
+    /// <summary>The page of an admin and the deletion of an account really empty the tables of VectorWings (skipped in a build without the game).</summary>
+    [Fact]
+    public async Task VectorWings_forgets_a_pilot()
+    {
+        if (TestDatabase.Server is null)
+        {
+            return;
+        }
+
+        using var admin = await SignedInBrowserAsync("chef", register: true);
+        using var player = await SignedInBrowserAsync("jules", register: true);
+        if ((await player.GetAsync("/vectorwings/api/profile")).StatusCode == HttpStatusCode.NotFound
+            && (await player.GetAsync("/vectorwings/api/progress")).StatusCode == HttpStatusCode.NotFound)
+        {
+            return;
+        }
+
+        var id = (await player.GetFromJsonAsync<JsonElement>("/api/matgame/session")).GetProperty("account").GetProperty("id").GetInt64();
+        Assert.Equal(HttpStatusCode.OK, (await player.PutAsJsonAsync("/vectorwings/api/profile", new { callsign = "Nova", avatar = "pip", ship = 1 })).StatusCode);
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
+        await connection.OpenAsync();
+        async Task<long> RunAsync(string sql) => Convert.ToInt64(await new NpgsqlCommand(sql.Replace("@id", id.ToString(), StringComparison.Ordinal), connection).ExecuteScalarAsync() ?? 0L);
+        const string Flown = """
+            WITH m AS (INSERT INTO vectorwings."Match" ("Token", "Mode", "Mission", "Success") VALUES (gen_random_uuid(), 'Campaign', 0, true) RETURNING "Id")
+            INSERT INTO vectorwings."PilotResult" ("MatchId", "AccountId", "Score") SELECT "Id", @id, 4200 FROM m RETURNING 1
+            """;
+        const string Results = """SELECT count(*) FROM vectorwings."PilotResult" WHERE "AccountId" = @id""";
+        const string Pilots = """SELECT count(*) FROM vectorwings."Pilot" WHERE "Id" = @id""";
+
+        await RunAsync(Flown);
+        Assert.Equal(1, await RunAsync(Results));
+        var page = await admin.GetStringAsync($"/Admin/VectorWings/Player?Id={id}");
+        var token = System.Text.RegularExpressions.Regex.Match(page, "__RequestVerificationToken[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        var reset = await admin.PostAsync($"/Admin/VectorWings/Player?Id={id}&handler=Reset",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+        Assert.Equal(HttpStatusCode.Redirect, reset.StatusCode);
+        Assert.Equal((0, 1), (await RunAsync(Results), await RunAsync(Pilots)));
+
+        await RunAsync(Flown);
+        Assert.Equal(HttpStatusCode.NoContent, (await player.DeleteAsync("/api/matgame/account")).StatusCode);
+        Assert.Equal((0, 0), (await RunAsync(Results), await RunAsync(Pilots)));
+    }
+
     /// <summary>Starts the sign-in with MatCloud in the browser, lets <paramref name="person"/> confirm it in the fake MatCloud and polls until it is decided.</summary>
     private async Task<JsonElement> SignInWithCloudAsync(HttpClient browser, CloudPerson person)
     {
