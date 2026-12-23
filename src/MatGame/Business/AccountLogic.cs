@@ -317,11 +317,7 @@ public static partial class AccountLogic
         account.DisplayName = "Gelöscht";
         account.PasswordHash = string.Empty;
         account.IsActive = false;
-        account.LoginName = $"deleted-{account.Id}-{account.LoginName}";
-        if (account.LoginName.Length > 60)
-        {
-            account.LoginName = account.LoginName[..60];
-        }
+        account.LoginName = $"deleted-{account.Id}";
 
         account.IdentitySubject = null;
         account.CloudUserId = null;
