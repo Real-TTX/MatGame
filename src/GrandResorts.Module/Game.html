@@ -1,0 +1,12 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grand Resorts · MatGame</title><link rel="stylesheet" href="/grandresorts/game.css"></head>
+<body><header><a href="/">‹ MatGame</a><b>GRAND RESORTS</b><button id="help">Regeln</button></header>
+<main><div id="view"><canvas id="board"></canvas><canvas id="labels"></canvas>
+<div id="camera"><button id="left" aria-label="Links drehen">↶</button><button id="right" aria-label="Rechts drehen">↷</button><button id="zoom">＋</button><button id="reset">Übersicht</button></div></div>
+<aside><section id="home"><small>1 – 4 PERSONEN</small><h1>Grand Resorts</h1><p>Welches Hotelimperium ist nach 16 Runden am meisten wert?</p>
+<label>Dein Name<input id="nickname" maxlength="18" placeholder="Gast"></label>
+<button class="gold" id="solo">Gegen Bots spielen</button><button id="create">Privaten Raum erstellen</button>
+<label>Raumcode<input id="code" maxlength="10" autocomplete="off"></label><button id="join">Beitreten</button></section>
+<section id="match" hidden></section><p role="alert" id="error"></p></aside></main>
+<dialog id="rules"><h2>So gewinnst du</h2><p>Würfle und kaufe das Hotel deines Zielviertels für 1.200 €. Bei einem weiteren Besuch kannst du für 600 € einen Stern dazubauen. Jede Anlage hat vier Straßenfelder.</p><p>Gäste zahlen pro Stern 220 €, auf dem goldenen Feld 360 €, höchstens ihr Guthaben. Wer das Startfeld passiert, erhält 900 €.</p><p>Nach 16 Runden zählt dein Guthaben plus 600 € je Hotel und 700 € je Stern. Gleichstand bedeutet einen geteilten Sieg.</p><p>Teile im privaten Spiel den Code. Beim Start übernehmen Bots freie Plätze. Nach 60 Sekunden ohne Verbindung können Mitspieler einen Bot einsetzen. Räume verfallen nach zwei Stunden Inaktivität oder beim Serverneustart.</p><form method="dialog"><button class="gold">Verstanden</button></form></dialog>
+<script type="module" src="/grandresorts/game.js"></script></body></html>
