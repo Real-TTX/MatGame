@@ -88,4 +88,11 @@
     <InternalsVisibleTo Include="MatGame.Tests" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(MatGameGames)' == 'all' Or $([System.String]::Copy(';$(MatGameGames);').Contains(';grandresorts;'))">
+    <DefineConstants>$(DefineConstants);GAME_GRANDRESORTS</DefineConstants>
+    <GameGrandResorts>true</GameGrandResorts>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GameGrandResorts)' == 'true'">
+    <ProjectReference Include="../GrandResorts.Module/GrandResorts.Module.csproj" />
+  </ItemGroup>
 </Project>

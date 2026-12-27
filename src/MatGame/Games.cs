@@ -41,6 +41,9 @@ public static class Games
 #if GAME_VECTORWINGS
         yield return new VectorWings.Module.VectorWingsModule();
 #endif
+#if GAME_GRANDRESORTS
+        yield return new GrandResorts.ResortsModule();
+#endif
         foreach (var module in Extra)
         {
             yield return module;

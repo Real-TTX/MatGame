@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/GrandResorts.Module/GrandResorts.Module.csproj" />
     <ProjectReference Include="..\..\src\MatGame\MatGame.csproj" />
     <ProjectReference Include="..\MatGame.Tests.SampleGame\MatGame.Tests.SampleGame.csproj" />
   </ItemGroup>

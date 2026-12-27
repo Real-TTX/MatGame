@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#153d63"/><stop offset="1" stop-color="#fa9576"/></linearGradient><pattern id="win" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#114062"/><path d="M6 4h16v20H6z" fill="#ffd38a"/></pattern></defs>
+<path fill="url(#sky)" d="M0 0h640v360H0z"/><circle cx="460" cy="142" r="95" fill="#ffd68e"/>
+<path fill="url(#win)" stroke="#ffedba" stroke-width="7" d="M70 287V141h95V88h93V48h125v40h93v53h94v146z"/>
+<path fill="#20959c" d="M0 257q162-31 320 0t320 0v103H0z"/>
+<rect fill="#0c253a" stroke="#f8c071" stroke-width="4" x="30" y="185" width="580" height="94" rx="14"/>
+<text x="320" y="249" text-anchor="middle" fill="#ffdd99" font-family="serif" font-size="54" font-weight="bold">GRAND RESORTS</text></svg>
